@@ -1,5 +1,7 @@
 # Smriti
 
+## Final SIH 2026 build — 7/10
+
 Cognitive gaming and memory assistance for elderly dementia/MCI patients in Assam (SIH26003).
 
 **Built by Anirudh P.S Yadav** — teammates polish per [`docs/SMRITI_MASTER.md`](docs/SMRITI_MASTER.md) §11.

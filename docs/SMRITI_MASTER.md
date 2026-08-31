@@ -1,6 +1,6 @@
 # Smriti — Master Document (SIH26003)
 
-**Last updated:** 2026-08-31 · Branch `main` · Problem statement: [`docs/SIH-2026-problem-statement.pdf`](SIH-2026-problem-statement.pdf)
+**Last updated:** 2026-08-31 · Branch `main` · **Final SIH 2026 build — 7/10** · Problem statement: [`docs/SIH-2026-problem-statement.pdf`](SIH-2026-problem-statement.pdf)
 
 **This is the only living human-readable project document.** Quick commands: [`README.md`](../README.md). Machine-readable tasks: [`docs/task-registry.yaml`](task-registry.yaml).
 
@@ -10,8 +10,8 @@
 
 | Dimension | Score | Meaning |
 |-----------|-------|---------|
-| **Overall product today** | **6.0 / 10** | Winning-path code landed; hosted URL + playtest video still on teammates |
-| **Judge demo (local seed)** | **7.5 / 10** | Hero loop + notifications + live Alerts + Bhashini hook |
+| **Overall product today** | **7.0 / 10** | Story Mode, Bhashini hook, live Alerts, notifications, 7 games, deploy configs — hosted URL + playtest still on teammates |
+| **Judge demo (local seed)** | **7.5 / 10** | Hero loop + `/story` pitch + notifications + live Alerts + Bhashini hook |
 | **Judge demo (public URL)** | **4 / 10** | `render.yaml` + Vercel ready — Harshit/Parth must deploy |
 | **Elderly Assamese experience** | **5.5 / 10** | Bhashini TTS when keys set; else honest Web Speech + system fonts offline |
 | **Production readiness** | **4.5 / 10** | Deploy configs exist; no prod DB yet |
@@ -357,7 +357,7 @@ Each game records: user_id, game_type, difficulty, accuracy, reaction_time, erro
 | 7 | Settings Assamese + voice note | “Honest about English STT limits.” |
 | 8 | Mark reminder done offline optional | “Dexie outbox, not localStorage.” |
 | 9 | Caregiver refresh charts | “Peace of mind in 30 seconds.” |
-| 10 | Show §1 scores + `/story` | “6/10 overall; public story at /story; hosted URL pending.” |
+| 10 | Show §1 scores + `/story` | “7/10 overall; public story at /story; hosted URL pending.” |
 
 ---
 
