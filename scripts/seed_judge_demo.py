@@ -202,6 +202,13 @@ def _ensure_caregiver(db) -> Caregiver:
         db.add(caregiver)
         db.commit()
         db.refresh(caregiver)
+    else:
+        caregiver.password_hash = hash_password(DEMO_CAREGIVER_PASSWORD)
+        caregiver.full_name = DEMO_CAREGIVER_NAME
+        caregiver.email = DEMO_CAREGIVER_EMAIL
+        db.add(caregiver)
+        db.commit()
+        db.refresh(caregiver)
     return caregiver
 
 
@@ -226,6 +233,13 @@ def _ensure_elderly(db, caregiver: Caregiver) -> User:
                 is_primary=True,
             )
         )
+        db.commit()
+        db.refresh(user)
+    else:
+        user.pin_hash = hash_password(DEMO_ELDERLY_PIN)
+        user.full_name = DEMO_ELDERLY_NAME
+        user.preferred_language = "as"
+        db.add(user)
         db.commit()
         db.refresh(user)
     link = (
@@ -338,7 +352,7 @@ def _seed_memory_photo(db, user: User, caregiver: Caregiver) -> None:
         category="family",
         title={"en": "Family at the tea garden", "as": "চাহ বাগিছাত পৰিয়াল"},
         description="A quiet afternoon together.",
-        people_tagged=["family"],
+        people_tagged=["Priya"],
         year=1985,
         location="Jorhat, Assam",
         prompt_text={
@@ -368,10 +382,11 @@ def main() -> None:
     print(f"  password: {DEMO_CAREGIVER_PASSWORD}")
     print("")
     print("Elderly app (5173):")
-    print(f"  phone: {DEMO_ELDERLY_PHONE}")
+    print(f"  phone: {DEMO_ELDERLY_PHONE}  (also works with +91{DEMO_ELDERLY_PHONE})")
     print(f"  PIN: {DEMO_ELDERLY_PIN}")
     print("")
-    print("Demo loop: splash walk -> PIN -> one game -> caregiver chart updates.")
+    print("If login fails: restart backend (clears rate-limit lockout), re-run this seed,")
+    print("and confirm VITE_API_URL=http://localhost:8000/api/v1 in both frontends.")
 
 
 if __name__ == "__main__":
