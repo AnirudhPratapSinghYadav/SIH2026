@@ -1,3 +1,5 @@
+import logging
+
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -9,6 +11,9 @@ from fastapi.staticfiles import StaticFiles
 from app.api.router import api_router
 from app.core.config import settings
 from app.core.errors import SmritiError
+from app.middleware.request_log import RequestLogMiddleware
+
+logging.basicConfig(level=logging.INFO)
 
 app = FastAPI(title=settings.app_name, docs_url="/docs", redoc_url="/redoc")
 
@@ -23,6 +28,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(RequestLogMiddleware)
 
 
 @app.exception_handler(RequestValidationError)
