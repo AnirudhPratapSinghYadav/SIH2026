@@ -134,6 +134,7 @@
   "pathWrongTurn": "That is not on the path.",
   "faceRecall": "Who Is This?",
   "faceRecallHint": "Look at the face. Tap the name.",
+  "faceRecallGentle": "That is alright. This is {name}.",
   "whoIsThis": "Who is this?",
   "faceDemoName": "Grandmother",
   "faceDemoAlt1": "Grandfather",
@@ -148,6 +149,14 @@
   "adaptiveLevel": "Level",
   "adaptiveEasier": "Next round may be a little easier.",
   "adaptiveHarder": "Next round may be a little harder.",
-  "bhashiniVoiceOn": "Assamese voice (Bhashini) is active on this device."
+  "bhashiniVoiceOn": "Assamese voice (Bhashini) is active on this device.",
+  "callFamily": "Call family",
+  "needHelp": "Need a little help? Take your time — tap when you are ready.",
+  "voiceFallbackNote": "Assamese voice uses your device speaker for now. Bhashini natural voice activates when configured on the server.",
+  "refreshNow": "Refresh now",
+  "recurrenceOnce": "One time",
+  "recurrenceDaily": "Every day",
+  "personInPhoto": "Who is in this photo?",
+  "personInPhotoHint": "Their first name — used in face recall games"
 }
 

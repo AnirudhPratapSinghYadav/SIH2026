@@ -77,6 +77,8 @@ export function Settings() {
         ) : null}
         {bhashiniAvailable ? (
           <p className="mt-3 text-body text-tea-garden">{tx("bhashiniVoiceOn")}</p>
+        ) : speechAvailable ? (
+          <p className="mt-3 text-body text-mist-blue">{tx("voiceFallbackNote")}</p>
         ) : null}
       </section>
       <section className="mt-10">

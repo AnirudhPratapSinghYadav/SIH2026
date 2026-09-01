@@ -134,6 +134,7 @@
   "pathWrongTurn": "এইটো পথত নহয়।",
   "faceRecall": "এইজন কোন?",
   "faceRecallHint": "মুখখন চাওক। নামটো টিপক।",
+  "faceRecallGentle": "কোনো কথা নাই। এই {name}।",
   "whoIsThis": "এইজন কোন?",
   "faceDemoName": "আইতা",
   "faceDemoAlt1": "দেউতা",
@@ -148,6 +149,14 @@
   "adaptiveLevel": "স্তৰ",
   "adaptiveEasier": "পৰৱৰ্তী খেল অলপ সহজ হ’ব পাৰে।",
   "adaptiveHarder": "পৰৱৰ্তী খেল অলপ কঠিন হ’ব পাৰে।",
-  "bhashiniVoiceOn": "এই যন্ত্ৰত অসমীয়া কণ্ঠ (ভাষিনী) সক্ৰিয়।"
+  "bhashiniVoiceOn": "এই যন্ত্ৰত অসমীয়া কণ্ঠ (ভাষিনী) সক্ৰিয়।",
+  "callFamily": "পৰিয়ালক ফোন কৰক",
+  "needHelp": "সহায় লাগে নেকি? সময় লওক — প্ৰস্তুত হ’লে টিপক।",
+  "voiceFallbackNote": "এতিয়া আপোনাৰ যন্ত্ৰৰ কণ্ঠ ব্যৱহাৰ হৈছে। ছাৰ্ভাৰত ভাষিনী সজোৱা হ’লে প্ৰাকৃতিক অসমীয়া কণ্ঠ সক্ৰিয় হ’ব।",
+  "refreshNow": "এতিয়াই সতেজ কৰক",
+  "recurrenceOnce": "এবাৰ",
+  "recurrenceDaily": "প্ৰতিদিন",
+  "personInPhoto": "ফটোত কোন?",
+  "personInPhotoHint": "প্ৰথম নাম — মুখ মনত পেলোৱা খেলত ব্যৱহাৰ হয়"
 }
 

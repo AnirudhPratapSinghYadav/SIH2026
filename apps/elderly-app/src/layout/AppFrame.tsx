@@ -1,6 +1,8 @@
 import { useLocation } from "react-router-dom";
 import type { ReactNode } from "react";
 
+import { CallFamilyFab } from "../components/CallFamilyFab";
+import { GlobalSyncBar } from "../components/GlobalSyncBar";
 import { HillScene } from "../components/HillScene";
 
 export function AppFrame({ children }: { children: ReactNode }) {
@@ -15,7 +17,11 @@ export function AppFrame({ children }: { children: ReactNode }) {
   }
   return (
     <div className="cloth-bg">
-      <div className="page-enter mx-auto min-h-screen max-w-md px-5 py-6">{children}</div>
+      <div className="page-enter mx-auto min-h-screen max-w-md px-5 py-6">
+        <GlobalSyncBar />
+        {children}
+        <CallFamilyFab />
+      </div>
     </div>
   );
 }

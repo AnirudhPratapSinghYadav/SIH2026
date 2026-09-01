@@ -3,6 +3,7 @@ import { LargeButton } from "../components/LargeButton";
 import { Motif } from "../components/Motif";
 import { useI18n } from "../context/LanguageContext";
 import { useReminders } from "../hooks/useReminders";
+import { useSpeakOnMount, useSpeakText } from "../voice/CompanionVoice";
 
 function motifFor(type: string) {
   return type === "hydration" || type === "water" ? ("river" as const) : ("tea" as const);
@@ -10,12 +11,23 @@ function motifFor(type: string) {
 
 export function Reminders() {
   const { tx } = useI18n();
-  const { items, loading, markDone } = useReminders();
+  const { items, loading, markDone, refresh } = useReminders();
+  const nextTitle = items.find((item) => item.done === 0)?.title ?? "";
+
+  useSpeakOnMount("reminders", 600);
+  useSpeakText(nextTitle, !loading && Boolean(nextTitle), 1200);
 
   return (
     <main>
       <Chrome backTo="/" />
       <h1 className="font-display text-h1">{tx("reminders")}</h1>
+      {!loading ? (
+        <div className="mt-4">
+          <LargeButton tone="quiet" onClick={() => void refresh()}>
+            {tx("refreshNow")}
+          </LargeButton>
+        </div>
+      ) : null}
       {loading ? (
         <p className="mt-6 text-body-lg text-mist-blue">{tx("gettingReady")}</p>
       ) : items.length === 0 ? (

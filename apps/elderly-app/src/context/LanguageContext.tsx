@@ -21,7 +21,11 @@ const LanguageContext = createContext<LanguageContextValue | null>(null);
 const sizeKey = "smriti.textSize";
 
 function readTextSize(): "comfortable" | "large" {
-  return window.localStorage.getItem(sizeKey) === "large" ? "large" : "comfortable";
+  const stored = window.localStorage.getItem(sizeKey);
+  if (stored === "comfortable") {
+    return "comfortable";
+  }
+  return "large";
 }
 
 function applyTextSize(size: "comfortable" | "large") {

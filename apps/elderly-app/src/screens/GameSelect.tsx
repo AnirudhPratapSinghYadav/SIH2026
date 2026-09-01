@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Chrome } from "../components/Chrome";
@@ -7,8 +6,7 @@ import { Instruction } from "../components/game/Instruction";
 import { useI18n } from "../context/LanguageContext";
 import type { MessageKey } from "../i18n";
 import { GAME_ASSETS, MEMORY_ICONS } from "../data/gameAssets";
-
-const PAGE_SIZE = 4;
+import { useSpeakOnMount } from "../voice/CompanionVoice";
 
 const games: {
   to: string;
@@ -29,17 +27,14 @@ const games: {
 
 export function GameSelect() {
   const { tx } = useI18n();
-  const [page, setPage] = useState(0);
-  const pageCount = Math.ceil(games.length / PAGE_SIZE);
-  const slice = games.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
-  const title: MessageKey = page === 0 ? "chooseActivity" : "moreActivities";
+  useSpeakOnMount("chooseActivity", 700);
 
   return (
     <main>
       <Chrome backTo="/" />
-      <Instruction>{tx(title)}</Instruction>
+      <Instruction>{tx("chooseActivity")}</Instruction>
       <div className="space-y-3">
-        {slice.map((game) => (
+        {games.map((game) => (
           <Link key={game.to} to={game.to} className="pressable table-tile flex min-h-[112px] items-center gap-4 px-4">
             {game.count === 1 ? (
               <img src={game.sheet} alt="" className="h-[4.5rem] w-[4.5rem] shrink-0 rounded-xl object-cover" />
@@ -53,20 +48,6 @@ export function GameSelect() {
           </Link>
         ))}
       </div>
-      {pageCount > 1 ? (
-        <div className="mt-6 flex gap-3">
-          {page > 0 ? (
-            <button type="button" className="pressable flex-1 min-h-[56px] text-button-label" onClick={() => setPage((v) => v - 1)}>
-              {tx("back")}
-            </button>
-          ) : null}
-          {page + 1 < pageCount ? (
-            <button type="button" className="pressable flex-1 min-h-[56px] text-button-label" onClick={() => setPage((v) => v + 1)}>
-              {tx("moreActivities")}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
     </main>
   );
 }
