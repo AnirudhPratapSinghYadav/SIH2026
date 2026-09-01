@@ -15,6 +15,10 @@ type ApiMemory = {
   category: string;
   media_url: string;
   location: string | null;
+  description: string | null;
+  created_at: string;
+  people_tagged: string[] | null;
+  year: number | null;
 };
 
 function authHeaders(): HeadersInit {
@@ -86,6 +90,10 @@ export async function loadMemories(): Promise<MemoriesBundle> {
         title: row.title.en || row.title.as || "Memory",
         region: row.location || "Assam",
         kind: row.category === "cultural" ? "cultural" : "family",
+        description: row.description,
+        createdAt: row.created_at,
+        peopleTagged: row.people_tagged,
+        year: row.year,
       })),
     };
   } catch {

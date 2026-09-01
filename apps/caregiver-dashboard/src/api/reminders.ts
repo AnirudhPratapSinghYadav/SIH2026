@@ -16,6 +16,7 @@ type ApiReminder = {
   scheduled_time: string;
   last_acknowledged_at: string | null;
   is_active: boolean;
+  recurrence_rule?: string | null;
 };
 
 function authHeaders(): HeadersInit {
@@ -95,6 +96,7 @@ export async function loadReminders(): Promise<RemindersBundle> {
         type: row.type,
         scheduledTime: row.scheduled_time,
         active: row.is_active,
+        recurrenceRule: row.recurrence_rule,
       })),
     };
   } catch {
@@ -111,6 +113,7 @@ export async function createReminder(input: {
   titleAs?: string;
   type: string;
   scheduledTime: string;
+  recurrenceRule?: string;
 }): Promise<boolean> {
   const token = getCaregiverToken();
   const userId = await resolvePatientId();
@@ -125,7 +128,7 @@ export async function createReminder(input: {
       type: input.type,
       title: { en: input.titleEn, as: input.titleAs || input.titleEn },
       scheduled_time: input.scheduledTime,
-      recurrence_rule: "once",
+      recurrence_rule: input.recurrenceRule || "once",
     }),
   });
   return response.ok;
@@ -136,6 +139,7 @@ export async function updateReminder(input: {
   titleEn?: string;
   scheduledTime?: string;
   type?: string;
+  recurrenceRule?: string;
 }): Promise<boolean> {
   const token = getCaregiverToken();
   if (!token) {
@@ -150,6 +154,9 @@ export async function updateReminder(input: {
   }
   if (input.type) {
     body.type = input.type;
+  }
+  if (input.recurrenceRule !== undefined) {
+    body.recurrence_rule = input.recurrenceRule;
   }
   const response = await fetch(`${API_BASE}/reminders/${input.reminderId}`, {
     method: "PATCH",

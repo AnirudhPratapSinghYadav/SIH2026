@@ -9,6 +9,7 @@ import { Login } from "./pages/Login";
 import { StoryMode } from "./pages/StoryMode";
 import { Memories } from "./pages/Memories";
 import { Overview } from "./pages/Overview";
+import { Progress } from "./pages/Progress";
 import { Reminders } from "./pages/Reminders";
 import { Sessions } from "./pages/Sessions";
 import { Settings } from "./pages/Settings";
@@ -31,6 +32,14 @@ export function App() {
         element={
           <Gate>
             <Overview />
+          </Gate>
+        }
+      />
+      <Route
+        path="/progress"
+        element={
+          <Gate>
+            <Progress />
           </Gate>
         }
       />

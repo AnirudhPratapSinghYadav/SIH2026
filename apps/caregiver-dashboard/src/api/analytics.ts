@@ -135,10 +135,17 @@ export async function loadCaregiverAnalytics(): Promise<AnalyticsBundle> {
       accuracy: number;
       reaction_time_ms: number;
       completed_or_quit: string;
+      errors?: number;
+      hints_used?: number;
+      session_duration_sec?: number;
     }>;
     const analyticsJson = (await analyticsRes.json()) as {
       avg_accuracy: number | null;
       avg_reaction_time_ms: number | null;
+      avg_errors?: number | null;
+      avg_hints_used?: number | null;
+      avg_session_duration_sec?: number | null;
+      completion_rate?: number | null;
       sessions_count: number;
       baseline_comparison?: { note?: string | null };
     };
@@ -170,6 +177,9 @@ export async function loadCaregiverAnalytics(): Promise<AnalyticsBundle> {
       accuracy: row.accuracy,
       reactionMs: row.reaction_time_ms,
       completed: row.completed_or_quit === "completed",
+      errors: row.errors ?? 0,
+      hintsUsed: row.hints_used ?? 0,
+      sessionDurationSec: row.session_duration_sec ?? 0,
     }));
 
     const trends: TrendPoint[] = trendJson.points.map((point) => ({

@@ -5,6 +5,9 @@ export type SessionRow = {
   accuracy: number;
   reactionMs: number;
   completed: boolean;
+  errors?: number;
+  hintsUsed?: number;
+  sessionDurationSec?: number;
 };
 
 export type TrendPoint = {
@@ -20,6 +23,7 @@ export type ReminderRow = {
   missed: boolean;
   type?: string;
   scheduledTime?: string;
+  recurrenceRule?: string | null;
   active?: boolean;
 };
 
@@ -29,6 +33,10 @@ export type MemoryRow = {
   region: string;
   kind: "cultural" | "family";
   mediaUrl?: string;
+  description?: string | null;
+  createdAt?: string;
+  peopleTagged?: string[] | null;
+  year?: number | null;
 };
 
 export const PATIENT = {
