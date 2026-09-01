@@ -47,7 +47,7 @@ export function Login() {
           clearLabel={tx("pinClear")}
           backLabel={tx("pinErase")}
         />
-        {message ? <p className="text-body-lg text-tea-garden">{message}</p> : null}
+        {message ? <p className="text-body-lg text-gamosa-red" role="alert">{message}</p> : null}
         {offline ? <p className="text-body text-mist-blue">{tx("offlineNote")}</p> : null}
         <LargeButton type="submit" disabled={busy}>
           {busy ? tx("gettingReady") : tx("signIn")}

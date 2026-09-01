@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { elderlyLogin } from "../api/auth";
+import { loadLinkedCaregivers } from "../api/caregivers";
 import { useI18n } from "../context/LanguageContext";
 import { db } from "../db/dexie";
 import { persistAuthSession } from "../lib/authStorage";
@@ -22,7 +23,7 @@ export function useElderlyLogin() {
     const result = await elderlyLogin(phone, pin);
     setBusy(false);
     if (!result.ok) {
-      setMessage(tx("pinRetry"));
+      setMessage(result.message ?? tx("pinRetry"));
       return;
     }
     persistAuthSession(result.accessToken, result.userId);
@@ -33,6 +34,7 @@ export function useElderlyLogin() {
         pairedAt: new Date().toISOString(),
       });
     }
+    void loadLinkedCaregivers();
     if (result.offline) {
       setOffline(true);
     }
