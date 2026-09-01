@@ -6,6 +6,7 @@ import {
   type SessionRow,
   type TrendPoint,
 } from "../data/demo";
+import { cacheAnalytics, readCachedAnalytics } from "../lib/liveCache";
 
 export type DataSource = "live" | "demo";
 
@@ -101,10 +102,15 @@ async function resolvePatientId(): Promise<string | null> {
 
 export async function loadCaregiverAnalytics(): Promise<AnalyticsBundle> {
   const token = getCaregiverToken();
-  if (!token || !navigator.onLine) {
-    return demoBundle(
-      token ? "Last cached / demo · API unreachable" : "Demo sample · sign in with API for live play",
-    );
+  if (!token) {
+    return demoBundle("Demo sample · sign in with API for live play");
+  }
+  if (!navigator.onLine) {
+    const cached = readCachedAnalytics();
+    if (cached) {
+      return cached;
+    }
+    return demoBundle("Offline · no cached session data yet");
   }
 
   try {
@@ -124,7 +130,11 @@ export async function loadCaregiverAnalytics(): Promise<AnalyticsBundle> {
     ]);
 
     if (!sessionsRes.ok || !analyticsRes.ok || !baselineRes.ok || !trendRes.ok) {
-      return demoBundle("Last cached / demo · API returned an error");
+      const cached = readCachedAnalytics();
+      if (cached) {
+        return cached;
+      }
+      return demoBundle("API returned an error · no cached data");
     }
 
     const sessionsJson = (await sessionsRes.json()) as Array<{
@@ -174,6 +184,7 @@ export async function loadCaregiverAnalytics(): Promise<AnalyticsBundle> {
       id: row.id,
       game: row.game_label || row.game_type || "Game",
       playedAt: formatPlayedAt(row.played_at),
+      playedAtIso: row.played_at,
       accuracy: row.accuracy,
       reactionMs: row.reaction_time_ms,
       completed: row.completed_or_quit === "completed",
@@ -188,7 +199,7 @@ export async function loadCaregiverAnalytics(): Promise<AnalyticsBundle> {
       reactionMs: point.reaction_time_ms ?? baselineJson.avg_reaction_time_ms ?? PATIENT.baselineReactionMs,
     }));
 
-    return {
+    const bundle: AnalyticsBundle = {
       source: "live",
       updatedLabel: `Live · updated ${new Date().toLocaleTimeString()}`,
       patient: {
@@ -200,14 +211,20 @@ export async function loadCaregiverAnalytics(): Promise<AnalyticsBundle> {
         userId,
       },
       sessions,
-      trends: trends.length ? trends : TRENDS,
+      trends,
       periodAccuracy: analyticsJson.avg_accuracy,
       periodReactionMs: analyticsJson.avg_reaction_time_ms,
       sessionsCount: analyticsJson.sessions_count,
       finishedCount: sessions.filter((row) => row.completed).length,
       note: analyticsJson.baseline_comparison?.note ?? null,
     };
+    cacheAnalytics(bundle);
+    return bundle;
   } catch {
-    return demoBundle("Last cached / demo · API unreachable");
+    const cached = readCachedAnalytics();
+    if (cached) {
+      return cached;
+    }
+    return demoBundle("API unreachable · no cached data");
   }
 }
