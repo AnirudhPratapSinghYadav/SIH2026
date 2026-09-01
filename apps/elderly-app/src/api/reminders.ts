@@ -11,7 +11,24 @@ export type ApiReminder = {
   scheduled_time: string;
   last_acknowledged_at: string | null;
   is_active: boolean;
+  recurrence_rule?: string | null;
 };
+
+function isReminderDone(row: ApiReminder): boolean {
+  if (!row.last_acknowledged_at) {
+    return false;
+  }
+  const scheduled = new Date(row.scheduled_time).getTime();
+  const ack = new Date(row.last_acknowledged_at).getTime();
+  const now = Date.now();
+  if (Number.isNaN(scheduled) || Number.isNaN(ack)) {
+    return false;
+  }
+  if (scheduled > now) {
+    return false;
+  }
+  return ack >= scheduled;
+}
 
 function formatTime(iso: string, locale: string): string {
   const date = new Date(iso);
@@ -26,7 +43,7 @@ function formatTime(iso: string, locale: string): string {
 
 function toCacheRow(row: ApiReminder, locale: string): ReminderCacheRow {
   const title = row.title[locale] ?? row.title.en ?? row.type;
-  const done = row.last_acknowledged_at ? 1 : 0;
+  const done = isReminderDone(row) ? 1 : 0;
   return {
     id: row.id,
     type: row.type,
@@ -89,7 +106,9 @@ export async function acknowledgeReminder(reminderId: string, locale = "en"): Pr
       });
       if (!response.ok) {
         await enqueueReminderAck(reminderId, userId);
+        return loadRemindersFromCache(locale);
       }
+      return syncReminders(locale);
     } catch {
       await enqueueReminderAck(reminderId, userId);
     }

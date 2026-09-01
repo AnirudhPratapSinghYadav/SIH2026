@@ -189,7 +189,9 @@ export async function recentSessionsForGame(
   limit = 12,
 ): Promise<LocalGameSession[]> {
   const rows = await db.sessions.where("gameType").equals(gameType).toArray();
-  return rows.sort((a, b) => a.playedAt.localeCompare(b.playedAt)).slice(-limit);
+  return rows.sort((a, b) => a.playedAt.localeCompare(b.playedAt))
+    .filter((row) => row.completedOrQuit === "completed" && row.accuracy > 0)
+    .slice(-limit);
 }
 
 export type { OutboxItem };

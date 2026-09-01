@@ -1,9 +1,13 @@
 import { useEffect, useState } from "react";
 
 import { flushOutbox, failedOutboxCount, pendingOutboxCount } from "../db/syncOutbox";
+import { readLanguage } from "../i18n";
+import { pullCaregiverData } from "../lib/inboundSync";
 import { readAccessToken } from "../lib/authStorage";
+import { quitActiveGameIfNeeded } from "../lib/gameSessionRegistry";
 
 const RETRY_MS = [5000, 15000, 45000, 120000];
+const PULL_MS = 30_000;
 
 export { readAccessToken } from "../lib/authStorage";
 
@@ -24,8 +28,16 @@ export function useOfflineSync() {
       setFailed(await failedOutboxCount());
     }
 
+    async function runInboundPull() {
+      if (!navigator.onLine || !readAccessToken()) {
+        return;
+      }
+      await pullCaregiverData(readLanguage());
+    }
+
     async function runFlush() {
       const count = await flushOutbox(readAccessToken());
+      await runInboundPull();
       await refreshCounts();
       if (count > 0) {
         setLastFlush(Date.now());
@@ -69,19 +81,45 @@ export function useOfflineSync() {
       }
     });
 
-    const interval = window.setInterval(() => {
+    function onVisible() {
+      if (document.visibilityState === "visible" && navigator.onLine) {
+        void runFlush();
+      }
+    }
+
+    function onPageHide() {
+      void quitActiveGameIfNeeded();
+      if (navigator.onLine) {
+        void flushOutbox(readAccessToken());
+      }
+    }
+
+    const flushInterval = window.setInterval(() => {
       if (navigator.onLine) {
         void runFlush();
       }
     }, 60000);
 
+    const pullInterval = window.setInterval(() => {
+      if (navigator.onLine) {
+        void runInboundPull();
+      }
+    }, PULL_MS);
+
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("pagehide", onPageHide);
+    void runInboundPull();
+
     return () => {
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("pagehide", onPageHide);
       if (retryTimer) {
         window.clearTimeout(retryTimer);
       }
-      window.clearInterval(interval);
+      window.clearInterval(flushInterval);
+      window.clearInterval(pullInterval);
     };
   }, []);
 
