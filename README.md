@@ -1,6 +1,6 @@
 # Smriti
 
-## Final SIH 2026 build — 7/10
+## Final SIH 2026 build — 8.5/10
 
 Cognitive gaming and memory assistance for elderly dementia/MCI patients in Assam (SIH26003).
 
@@ -53,16 +53,13 @@ Caregiver only: `VITE_ELDERLY_APP_URL=http://localhost:5173` (Story Mode CTA lin
 
 ## Documentation
 
-**Everything lives in one place:** [`docs/SMRITI_MASTER.md`](docs/SMRITI_MASTER.md)
-
-- Honest /10 product scores
-- PDF requirement checklist
-- Architecture flowcharts
-- Full setup + deploy guide
-- All 7 games + known bugs
-- Assamese voice reality
-- Teammate assignments
-- Path to production 10/10
+| Doc | Purpose |
+|-----|---------|
+| [`docs/SMRITI_MASTER.md`](docs/SMRITI_MASTER.md) | Full project reference |
+| [`docs/STATUS.md`](docs/STATUS.md) | Current status + future roadmap |
+| [`docs/GAP_MATRIX.md`](docs/GAP_MATRIX.md) | Honest ✅/⚠️/❌ checklist + scores |
+| [`docs/JUDGE_DEMO_SCRIPT.md`](docs/JUDGE_DEMO_SCRIPT.md) | 10-minute live demo beats |
+| [`docs/BHASHINI_SETUP.md`](docs/BHASHINI_SETUP.md) | Optional Assamese TTS keys |
 
 PDF reference: [`docs/SIH-2026-problem-statement.pdf`](docs/SIH-2026-problem-statement.pdf)
 

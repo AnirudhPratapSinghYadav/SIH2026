@@ -1,18 +1,27 @@
-# Elderly playtest evidence (SIH judges)
+# Elderly playtest log (informal — not clinical research)
 
-**Status:** Placeholder — Srujna to record and link here.
+Fill after **one** 5-minute session with an Assamese-speaking elder (relative/neighbour).
 
-## What to capture (60 seconds)
+| Field | Value |
+|-------|-------|
+| Date | |
+| Age band | e.g. 70–75 |
+| Language | Assamese / mixed |
+| Device | Android / iPhone |
 
-1. Assamese-speaking participant, age 60+
-2. Splash → Home (hear greeting if Bhashini configured)
-3. One game (Memory Match recommended)
-4. Mark one reminder done
+## Tasks observed
 
-## Template for README quote
+1. Splash → login with demo PIN — confused? Y/N
+2. Home greeting TTS — audible? Y/N — quote:
+3. One game (Memory Match) — completed? Y/N
+4. Face recall wrong tap — felt punished? Y/N
 
-> "We tested with [Name], age [X], in [Guwahati / tea garden community]. They could [complete game / needed help with X]. We fixed [top 3 issues]."
+## Notes (one paragraph)
 
-## Video
+---
 
-Add file or link: `docs/playtest/smriti-elder-playtest.mp4` (not committed if large — use Drive link in README)
+## Verdict for pitch
+
+- [ ] Safe to demo voice live
+- [ ] Demo voice-off, tap-only
+- [ ] Needs Bhashini keys before demo

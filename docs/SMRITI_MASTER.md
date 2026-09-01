@@ -1,25 +1,28 @@
 # Smriti — Master Document (SIH26003)
 
-**Last updated:** 2026-08-31 · Branch `main` · **Final SIH 2026 build — 7/10** · Problem statement: [`docs/SIH-2026-problem-statement.pdf`](SIH-2026-problem-statement.pdf)
+**Last updated:** 2026-09-01 · Branch `main` · **Final SIH 2026 build — 8.5/10** · Problem statement: [`docs/SIH-2026-problem-statement.pdf`](SIH-2026-problem-statement.pdf)
 
-**This is the only living human-readable project document.** Quick commands: [`README.md`](../README.md). Machine-readable tasks: [`docs/task-registry.yaml`](task-registry.yaml).
+**This is the only living human-readable project document.** Quick commands: [`README.md`](../README.md). Current sprint status: [`docs/STATUS.md`](STATUS.md). Machine-readable tasks: [`docs/task-registry.yaml`](task-registry.yaml).
 
 ---
 
 ## 1. Executive verdict — honest /10 scores
 
+**Last updated:** 2026-09-01 · **Local judge-ready ~8.5–9/10** · See [`docs/GAP_MATRIX.md`](GAP_MATRIX.md) for line-by-line status.
+
 | Dimension | Score | Meaning |
 |-----------|-------|---------|
-| **Overall product today** | **7.0 / 10** | Story Mode, Bhashini hook, live Alerts, notifications, 7 games, deploy configs — hosted URL + playtest still on teammates |
-| **Judge demo (local seed)** | **7.5 / 10** | Hero loop + `/story` pitch + notifications + live Alerts + Bhashini hook |
-| **Judge demo (public URL)** | **4 / 10** | `render.yaml` + Vercel ready — Harshit/Parth must deploy |
-| **Elderly Assamese experience** | **5.5 / 10** | Bhashini TTS when keys set; else honest Web Speech + system fonts offline |
-| **Production readiness** | **4.5 / 10** | Deploy configs exist; no prod DB yet |
-| **Code maintainability** | **6.5 / 10** | Monorepo coherent; this single doc replaces 60+ fragmented files |
+| **Overall product today** | **8.5 / 10** | Bisync, auth fixes, 7 games, inbound pull, photo cache, mobile dashboard |
+| **Judge demo (local seed)** | **8.5–9 / 10** | Follow [`docs/JUDGE_DEMO_SCRIPT.md`](JUDGE_DEMO_SCRIPT.md) |
+| **Judge demo (public URL)** | **5 / 10** | Deploy + Bhashini keys on Render still pending |
+| **Elderly Assamese experience** | **7 / 10** | Bhashini when keys set; else honest fallback — [`BHASHINI_SETUP.md`](BHASHINI_SETUP.md) |
+| **Auth reliability (demo logins)** | **8.5 / 10** | Phone normalize + seed reset + no fake caregiver offline login |
+| **Production readiness** | **5 / 10** | Deploy configs exist; prod DB + keys pending |
+| **Code maintainability** | **8 / 10** | Monorepo coherent; Srujana dashboard merged + live sync layer |
 
-**One-line pitch for judges:** Smriti is an offline-first cognitive companion PWA for elderly Assamese users — six PDF cognitive domains plus face recall, rule-based adaptive difficulty, caregiver dashboard — built as a working MVP with honest voice limits and a Bhashini roadmap.
+**One-line pitch for judges:** Smriti is an offline-first cognitive companion PWA for elderly Assamese users — six PDF cognitive domains plus face recall, rule-based adaptive difficulty, live caregiver sync — with honest voice limits and Bhashini when configured.
 
-**Target 10/10 (post-SIH):** Assamese voice that works OR honest UX; sync from any screen; hosted stack; 60+ elder playtest; DPDP review; zero diagnostic claims.
+**Target 10/10 (post-SIH):** Hosted stack + Bhashini keys + elder playtest note + DPDP review + zero diagnostic claims.
 
 ---
 
@@ -68,9 +71,9 @@
 | (b) AI adaptive difficulty | **DONE** | `lib/adaptive.ts` + backend staircase |
 | (c) Multilingual + voice | **PARTIAL** | en/as UI; Web Speech TTS; STT English-only; Assamese TTS often Bengali/Hindi fallback |
 | (d) Cultural themes / regional language | **PARTIAL** | Assamese pack, Bihu art, family upload API |
-| (e) Reminders | **PARTIAL** | API + Dexie + ack; no local Notification API yet |
-| (f) Caregiver dashboard | **PARTIAL** | Live API + charts; not deployed prod |
-| (g) Offline functionality | **PARTIAL** | Dexie outbox + Workbox; sync now app-wide; no Background Sync tag |
+| (e) Reminders | **PARTIAL** | API + Dexie + daily recurrence + local notifications while app open |
+| (f) Caregiver dashboard | **DONE** | Srujana UI merged: Overview timeline, Progress charts, Routine Manager, Memories grid + 30s live refresh |
+| (g) Offline functionality | **PARTIAL** | Dexie outbox + inbound pull + photo blob cache; airplane E2E must be rehearsed |
 | (h) Elderly-friendly UI | **PARTIAL** | 56px targets, max 4 choices per screen; design QA pending |
 | Face/name recall | **DONE** | `face_recall` with family photos + demo fallback |
 | Full NER voice (Bhashini) | **NOT STARTED** | Tier 3 — §12 |
