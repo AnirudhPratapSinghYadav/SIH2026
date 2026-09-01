@@ -1,5 +1,10 @@
 import { API_BASE, getCaregiverToken, getSelectedPatientId, setSelectedPatientId } from "../auth/session";
 import { REMINDERS, type ReminderRow } from "../data/demo";
+import {
+  cacheReminders,
+  isReminderMissed,
+  readCachedReminders,
+} from "../lib/liveCache";
 
 export type DataSource = "live" | "demo";
 
@@ -18,6 +23,21 @@ type ApiReminder = {
   is_active: boolean;
   recurrence_rule?: string | null;
 };
+
+function mapRows(rows: ApiReminder[]): ReminderRow[] {
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title.en || row.title.as || "Reminder",
+    time: formatTime(row.scheduled_time),
+    missed:
+      row.is_active &&
+      isReminderMissed(row.scheduled_time, row.last_acknowledged_at),
+    type: row.type,
+    scheduledTime: row.scheduled_time,
+    active: row.is_active,
+    recurrenceRule: row.recurrence_rule ?? "once",
+  }));
+}
 
 function authHeaders(): HeadersInit {
   const token = getCaregiverToken();
@@ -58,10 +78,21 @@ async function resolvePatientId(): Promise<string | null> {
 
 export async function loadReminders(): Promise<RemindersBundle> {
   const token = getCaregiverToken();
-  if (!token || !navigator.onLine) {
+  if (!token) {
     return {
       source: "demo",
       label: "Demo sample · sign in with API for live reminders",
+      rows: REMINDERS,
+    };
+  }
+  if (!navigator.onLine) {
+    const cached = readCachedReminders();
+    if (cached) {
+      return cached;
+    }
+    return {
+      source: "demo",
+      label: "Offline · no cached reminders yet",
       rows: REMINDERS,
     };
   }
@@ -78,6 +109,10 @@ export async function loadReminders(): Promise<RemindersBundle> {
       headers: authHeaders(),
     });
     if (!response.ok) {
+      const cached = readCachedReminders();
+      if (cached) {
+        return cached;
+      }
       return {
         source: "demo",
         label: "Demo sample · API returned an error",
@@ -85,21 +120,18 @@ export async function loadReminders(): Promise<RemindersBundle> {
       };
     }
     const rows = (await response.json()) as ApiReminder[];
-    return {
+    const bundle: RemindersBundle = {
       source: "live",
       label: `Live · ${rows.length} active reminders`,
-      rows: rows.map((row) => ({
-        id: row.id,
-        title: row.title.en || row.title.as || "Reminder",
-        time: formatTime(row.scheduled_time),
-        missed: row.is_active && !row.last_acknowledged_at,
-        type: row.type,
-        scheduledTime: row.scheduled_time,
-        active: row.is_active,
-        recurrenceRule: row.recurrence_rule,
-      })),
+      rows: mapRows(rows),
     };
+    cacheReminders(bundle);
+    return bundle;
   } catch {
+    const cached = readCachedReminders();
+    if (cached) {
+      return cached;
+    }
     return {
       source: "demo",
       label: "Demo sample · API unreachable",
@@ -114,6 +146,7 @@ export async function createReminder(input: {
   type: string;
   scheduledTime: string;
   recurrenceRule?: string;
+  recurrence?: "once" | "daily" | "weekly";
 }): Promise<boolean> {
   const token = getCaregiverToken();
   const userId = await resolvePatientId();
@@ -128,7 +161,7 @@ export async function createReminder(input: {
       type: input.type,
       title: { en: input.titleEn, as: input.titleAs || input.titleEn },
       scheduled_time: input.scheduledTime,
-      recurrence_rule: input.recurrenceRule || "once",
+      recurrence_rule: input.recurrenceRule ?? input.recurrence ?? "once",
     }),
   });
   return response.ok;
