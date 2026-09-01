@@ -6,6 +6,8 @@ import { shuffle } from "../games/memory";
 import { TEA_STEPS, type TeaStepId } from "../games/Sequencing/steps";
 import { useAdaptiveDifficulty } from "./useAdaptiveDifficulty";
 import { useGameSession } from "./useGameSession";
+import { useIdleNudge } from "./useIdleNudge";
+import { useRegisterGameQuit } from "./useRegisterGameQuit";
 
 export function useSequencingGame() {
   const { tx } = useI18n();
@@ -23,6 +25,20 @@ export function useSequencingGame() {
     [adaptive.stepCount],
   );
   const [order, setOrder] = useState<TeaStepId[]>([]);
+
+  useRegisterGameQuit({
+    gameType: "sequencing",
+    gamePath: "/games/sequencing",
+    difficulty: adaptive.difficulty,
+    recordResult,
+    elapsedSec,
+  });
+
+  const bumpActivity = useIdleNudge(
+    adaptive.ready && !finished.current,
+    30_000,
+    useCallback(() => setNudge(tx("needHelp")), [tx]),
+  );
 
   useEffect(() => {
     markStarted("/games/sequencing");
@@ -42,6 +58,7 @@ export function useSequencingGame() {
 
   const tap = useCallback(
     (step: TeaStepId) => {
+      bumpActivity();
       if (finished.current) {
         return;
       }
@@ -77,7 +94,7 @@ export function useSequencingGame() {
         });
       }
     },
-    [adaptive.difficulty, elapsedSec, navigate, progress, recordResult, steps, tx],
+    [adaptive.difficulty, bumpActivity, elapsedSec, navigate, progress, recordResult, steps, tx],
   );
 
   return {

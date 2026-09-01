@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 
-import { readAccessToken } from "./useOfflineSync";
+import { readAccessToken, readUserId as readStoredUserId } from "../lib/authStorage";
 import { API_BASE } from "../api/auth";
 import { GAME_IDS } from "../api/games";
 import { db } from "../db/dexie";
@@ -21,13 +21,13 @@ function newClientId(): string {
   return `local-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-async function readUserId(): Promise<string> {
-  const fromSession = window.sessionStorage.getItem("smriti.userId");
-  if (fromSession) {
-    return fromSession;
+async function resolveUserId(): Promise<string | null> {
+  const stored = readStoredUserId();
+  if (stored) {
+    return stored;
   }
   const paired = await db.paired.toCollection().first();
-  return paired?.id ?? "local-demo-user";
+  return paired?.id ?? null;
 }
 
 export function useGameSession() {
@@ -46,7 +46,11 @@ export function useGameSession() {
   const recordResult = useCallback(async (input: GameSessionInput) => {
     setSaveState("saving");
     const clientGeneratedId = newClientId();
-    const userId = await readUserId();
+    const userId = await resolveUserId();
+    if (!userId) {
+      setSaveState("queued");
+      return;
+    }
     const session = {
       clientGeneratedId,
       userId,
@@ -74,7 +78,7 @@ export function useGameSession() {
     );
 
     const token = readAccessToken();
-    if (navigator.onLine && token && userId !== "local-demo-user") {
+    if (navigator.onLine && token) {
       try {
         const gameId = GAME_IDS[input.gameType];
         const response = await fetch(`${API_BASE}/game-sessions`, {

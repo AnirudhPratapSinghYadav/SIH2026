@@ -6,6 +6,8 @@ import { arithmeticRounds } from "../lib/adaptive";
 import { buildArithmeticProblem, formatProblem } from "../games/Arithmetic/logic";
 import { useAdaptiveDifficulty } from "./useAdaptiveDifficulty";
 import { useGameSession } from "./useGameSession";
+import { useIdleNudge } from "./useIdleNudge";
+import { useRegisterGameQuit } from "./useRegisterGameQuit";
 
 export function useArithmeticGame() {
   const { tx } = useI18n();
@@ -23,6 +25,20 @@ export function useArithmeticGame() {
     ? { display: formatProblem(problems[index]), answer: problems[index].answer, choices: problems[index].choices }
     : null;
 
+  useRegisterGameQuit({
+    gameType: "simple_arithmetic",
+    gamePath: "/games/arithmetic",
+    difficulty: adaptive.difficulty,
+    recordResult,
+    elapsedSec,
+  });
+
+  const bumpActivity = useIdleNudge(
+    adaptive.ready && Boolean(current),
+    30_000,
+    useCallback(() => setNudge(tx("needHelp")), [tx]),
+  );
+
   useEffect(() => {
     markStarted("/games/arithmetic");
   }, [markStarted]);
@@ -36,6 +52,7 @@ export function useArithmeticGame() {
 
   const choose = useCallback(
     (value: number) => {
+      bumpActivity();
       if (!current || value !== current.answer) {
         setNudge(tx("tryAgainGentle"));
         if (current) errors.current += 1;
@@ -56,7 +73,7 @@ export function useArithmeticGame() {
       setNudge("");
       setIndex((v) => v + 1);
     },
-    [adaptive.difficulty, current, elapsedSec, index, navigate, problems.length, recordResult, tx],
+    [adaptive.difficulty, bumpActivity, current, elapsedSec, index, navigate, problems.length, recordResult, tx],
   );
 
   return {

@@ -6,6 +6,8 @@ import { mazeGridSize } from "../lib/adaptive";
 import { useI18n } from "../context/LanguageContext";
 import { useAdaptiveDifficulty } from "./useAdaptiveDifficulty";
 import { useGameSession } from "./useGameSession";
+import { useIdleNudge } from "./useIdleNudge";
+import { useRegisterGameQuit } from "./useRegisterGameQuit";
 
 export function usePathMazeGame() {
   const { tx } = useI18n();
@@ -18,6 +20,20 @@ export function usePathMazeGame() {
   const [nudge, setNudge] = useState("");
   const errors = useRef(0);
   const finished = useRef(false);
+
+  useRegisterGameQuit({
+    gameType: "path_maze",
+    gamePath: "/games/path-maze",
+    difficulty: adaptive.difficulty,
+    recordResult,
+    elapsedSec,
+  });
+
+  const bumpActivity = useIdleNudge(
+    adaptive.ready && !finished.current,
+    30_000,
+    useCallback(() => setNudge(tx("needHelp")), [tx]),
+  );
 
   useEffect(() => {
     markStarted("/games/path-maze");
@@ -33,6 +49,7 @@ export function usePathMazeGame() {
 
   const tap = useCallback(
     (row: number, col: number) => {
+      bumpActivity();
       if (finished.current) return;
       const expected = path[progress + 1];
       if (!expected || expected.row !== row || expected.col !== col) {
@@ -58,7 +75,7 @@ export function usePathMazeGame() {
         }, 800);
       }
     },
-    [adaptive.difficulty, elapsedSec, navigate, path, progress, recordResult, tx],
+    [adaptive.difficulty, bumpActivity, elapsedSec, navigate, path, progress, recordResult, tx],
   );
 
   const visited = path.slice(0, progress + 1);

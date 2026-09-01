@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { loadFamilyMemories, resolveMediaUrl } from "../api/memories";
+import { loadFamilyMemories } from "../api/memories";
+import { resolveCachedPhotoUrl } from "../db/memoryBlobCache";
 import { useI18n } from "../context/LanguageContext";
 import { MOTIF_MEMORY_PROMPTS } from "../data/motifPrompts";
 import { dealMemoryCardsMixed, evaluateFlip, MOTIFS, type MemoryCard } from "../games/memory";
 import type { MotifId } from "../games/memory/deal";
 import { useAdaptiveDifficulty } from "./useAdaptiveDifficulty";
 import { useGameSession } from "./useGameSession";
+import { useIdleNudge } from "./useIdleNudge";
 import { useRegisterGameQuit } from "./useRegisterGameQuit";
 
 function motifsForPairs(pairCount: number): MotifId[] {
@@ -38,6 +40,12 @@ export function useMemoryMatch() {
     elapsedSec,
   });
 
+  const bumpActivity = useIdleNudge(
+    adaptive.ready && !finished.current,
+    30_000,
+    useCallback(() => setNudge(tx("needHelp")), [tx]),
+  );
+
   useEffect(() => {
     markStarted("/games/memory-match");
   }, [markStarted]);
@@ -52,11 +60,13 @@ export function useMemoryMatch() {
       if (cancelled) {
         return;
       }
-      const photos = family.slice(0, 3).map((item) => ({
-        id: item.id,
-        url: resolveMediaUrl(item.media_url),
-        label: item.title[language] ?? item.title.en ?? item.title.as ?? "Family",
-      }));
+      const photos = await Promise.all(
+        family.slice(0, 3).map(async (item) => ({
+          id: item.id,
+          url: await resolveCachedPhotoUrl(item.media_url),
+          label: item.title[language] ?? item.title.en ?? item.title.as ?? "Family",
+        })),
+      );
       setCards(
         dealMemoryCardsMixed(adaptive.pairCount, motifsForPairs(adaptive.pairCount), photos),
       );
@@ -114,6 +124,7 @@ export function useMemoryMatch() {
 
   const onTap = useCallback(
     (card: MemoryCard) => {
+      bumpActivity();
       if (locked || open.includes(card.uid) || matched.includes(card.matchKey) || !cards.length) {
         return;
       }
@@ -148,10 +159,11 @@ export function useMemoryMatch() {
         setLocked(false);
       }, adaptive.mismatchMs);
     },
-    [adaptive.mismatchMs, cards, locked, matched, open, tx],
+    [adaptive.mismatchMs, bumpActivity, cards, locked, matched, open, tx],
   );
 
   const requestHint = useCallback(() => {
+    bumpActivity();
     if (!cards.length || matched.length >= adaptive.pairCount) {
       return;
     }
@@ -164,7 +176,7 @@ export function useMemoryMatch() {
       setOpen([unmatched.uid]);
       window.setTimeout(() => setOpen([]), 1200);
     }
-  }, [adaptive.pairCount, cards, matched, open, tx]);
+  }, [adaptive.pairCount, bumpActivity, cards, matched, open, tx]);
 
   return {
     ready: adaptive.ready && cards.length > 0,

@@ -5,6 +5,8 @@ import { useI18n } from "../context/LanguageContext";
 import { NAMING_ITEMS, type NameKey } from "../games/PictureNaming/items";
 import { useAdaptiveDifficulty } from "./useAdaptiveDifficulty";
 import { useGameSession } from "./useGameSession";
+import { useIdleNudge } from "./useIdleNudge";
+import { useRegisterGameQuit } from "./useRegisterGameQuit";
 
 export function useNamingGame() {
   const { tx } = useI18n();
@@ -21,6 +23,20 @@ export function useNamingGame() {
     [adaptive.namingCount],
   );
   const current = rounds[index];
+
+  useRegisterGameQuit({
+    gameType: "picture_naming",
+    gamePath: "/games/picture-naming",
+    difficulty: adaptive.difficulty,
+    recordResult,
+    elapsedSec,
+  });
+
+  const bumpActivity = useIdleNudge(
+    adaptive.ready && Boolean(current),
+    30_000,
+    useCallback(() => setNudge(tx("needHelp")), [tx]),
+  );
 
   useEffect(() => {
     markStarted("/games/picture-naming");
@@ -47,6 +63,7 @@ export function useNamingGame() {
 
   const choose = useCallback(
     (key: NameKey) => {
+      bumpActivity();
       if (!current) {
         return;
       }
@@ -77,7 +94,7 @@ export function useNamingGame() {
       setNudge("");
       setIndex((value) => value + 1);
     },
-    [adaptive.difficulty, current, elapsedSec, index, navigate, recordResult, rounds.length, tx],
+    [adaptive.difficulty, bumpActivity, current, elapsedSec, index, navigate, recordResult, rounds.length, tx],
   );
 
   const choices = current

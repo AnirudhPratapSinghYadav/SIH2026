@@ -6,6 +6,8 @@ import { ATTENTION_SLOTS, pickGardenSlot } from "../games/attention/logic";
 import { useI18n } from "../context/LanguageContext";
 import { useAdaptiveDifficulty } from "./useAdaptiveDifficulty";
 import { useGameSession } from "./useGameSession";
+import { useIdleNudge } from "./useIdleNudge";
+import { useRegisterGameQuit } from "./useRegisterGameQuit";
 
 export function useAttentionGame() {
   const { tx } = useI18n();
@@ -16,10 +18,25 @@ export function useAttentionGame() {
   const [icon, setIcon] = useState<AttentionIconId | null>(null);
   const [round, setRound] = useState(0);
   const [phase, setPhase] = useState<"wait" | "tap" | "retry">("wait");
+  const [idleHint, setIdleHint] = useState("");
   const errors = useRef(0);
   const reactions = useRef<number[]>([]);
   const shownAt = useRef(0);
   const flowerDelayMs = adaptive.flowerDelayMs;
+
+  useRegisterGameQuit({
+    gameType: "attention_reaction",
+    gamePath: "/games/attention-reaction",
+    difficulty: adaptive.difficulty,
+    recordResult,
+    elapsedSec,
+  });
+
+  const bumpActivity = useIdleNudge(
+    adaptive.ready && round < adaptive.rounds,
+    30_000,
+    useCallback(() => setIdleHint(tx("needHelp")), [tx]),
+  );
 
   useEffect(() => {
     markStarted("/games/attention-reaction");
@@ -65,6 +82,7 @@ export function useAttentionGame() {
     setSlot(null);
     setIcon(null);
     setPhase("wait");
+    setIdleHint("");
     const appear = window.setTimeout(() => {
       if (cancelled) {
         return;
@@ -94,6 +112,8 @@ export function useAttentionGame() {
 
   const tap = useCallback(
     (index: number) => {
+      bumpActivity();
+      setIdleHint("");
       if (phase === "wait" || slot === null) {
         return;
       }
@@ -106,11 +126,12 @@ export function useAttentionGame() {
       reactions.current.push(Date.now() - shownAt.current);
       setRound((current) => current + 1);
     },
-    [phase, slot],
+    [bumpActivity, phase, slot],
   );
 
   const hint =
-    phase === "wait" ? tx("waitTarget") : phase === "retry" ? tx("tryAgainGentle") : tx("tapTarget");
+    idleHint ||
+    (phase === "wait" ? tx("waitTarget") : phase === "retry" ? tx("tryAgainGentle") : tx("tapTarget"));
 
   return {
     ready: adaptive.ready,

@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { loadFamilyMemories, resolveMediaUrl, type ApiMemoryItem } from "../api/memories";
+import { loadFamilyMemories, type ApiMemoryItem } from "../api/memories";
+import { resolveCachedPhotoUrl } from "../db/memoryBlobCache";
 import { GAME_ASSETS } from "../data/gameAssets";
 import { useI18n } from "../context/LanguageContext";
 import type { MessageKey } from "../i18n";
 import { faceRecallRoundCount } from "../lib/adaptive";
 import { useAdaptiveDifficulty } from "./useAdaptiveDifficulty";
 import { useGameSession } from "./useGameSession";
+import { useIdleNudge } from "./useIdleNudge";
+import { useRegisterGameQuit } from "./useRegisterGameQuit";
 
 type FaceRound = { id: string; url: string; name: string; choices: string[] };
 
@@ -15,16 +18,17 @@ function pickName(item: ApiMemoryItem, lang: "en" | "as"): string {
   return item.people_tagged?.[0] ?? item.title[lang] ?? item.title.en ?? "Family";
 }
 
-function buildRounds(
+async function buildRoundsAsync(
   items: ApiMemoryItem[],
   count: number,
   lang: "en" | "as",
   distractors: [string, string, string],
-): FaceRound[] {
+): Promise<FaceRound[]> {
   if (items.length < 2) {
     return [];
   }
-  return items.slice(0, count).map((item) => {
+  const rounds: FaceRound[] = [];
+  for (const item of items.slice(0, count)) {
     const name = pickName(item, lang);
     const others = items
       .filter((row) => row.id !== item.id)
@@ -33,8 +37,10 @@ function buildRounds(
     const choices = [name, others[0] ?? distractors[0], others[1] ?? distractors[1]].sort(
       () => Math.random() - 0.5,
     );
-    return { id: item.id, url: resolveMediaUrl(item.media_url), name, choices };
-  });
+    const url = await resolveCachedPhotoUrl(item.media_url);
+    rounds.push({ id: item.id, url, name, choices });
+  }
+  return rounds;
 }
 
 function buildDemoRounds(
@@ -64,6 +70,20 @@ export function useFaceRecallGame() {
   const errors = useRef(0);
   const current = rounds[index];
 
+  useRegisterGameQuit({
+    gameType: "face_recall",
+    gamePath: "/games/face-recall",
+    difficulty: adaptive.difficulty,
+    recordResult,
+    elapsedSec,
+  });
+
+  const bumpActivity = useIdleNudge(
+    adaptive.ready && !loading && Boolean(current),
+    30_000,
+    useCallback(() => setNudge(tx("needHelp")), [tx]),
+  );
+
   useEffect(() => {
     markStarted("/games/face-recall");
   }, [markStarted]);
@@ -78,8 +98,13 @@ export function useFaceRecallGame() {
       tx("faceDemoAlt2"),
       tx("faceDemoAlt3"),
     ];
-    void loadFamilyMemories().then((family) => {
-      const built = buildRounds(family, faceRecallRoundCount(adaptive.difficulty), language, distractors);
+    void loadFamilyMemories().then(async (family) => {
+      const built = await buildRoundsAsync(
+        family,
+        faceRecallRoundCount(adaptive.difficulty),
+        language,
+        distractors,
+      );
       if (built.length > 0) {
         setRounds(built);
         setDemoMode(false);
@@ -96,8 +121,9 @@ export function useFaceRecallGame() {
 
   const choose = useCallback(
     (name: string) => {
+      bumpActivity();
       if (!current || name !== current.name) {
-        setNudge(tx("tryAgainGentle"));
+        setNudge(tx("faceRecallGentle").replace("{name}", current?.name ?? tx("faceDemoName")));
         errors.current += 1;
         return;
       }
@@ -116,7 +142,7 @@ export function useFaceRecallGame() {
       setNudge("");
       setIndex((value) => value + 1);
     },
-    [adaptive.difficulty, current, elapsedSec, index, navigate, recordResult, rounds.length, tx],
+    [adaptive.difficulty, bumpActivity, current, elapsedSec, index, navigate, recordResult, rounds.length, tx],
   );
 
   return {
