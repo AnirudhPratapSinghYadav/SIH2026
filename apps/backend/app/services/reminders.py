@@ -2,13 +2,23 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundError, ValidationError
 from app.models.reminder import Reminder
+
+
+def _advance_daily(reminder: Reminder, now: datetime) -> None:
+    """Move scheduled_time to the next daily slot after now."""
+    next_time = reminder.scheduled_time
+    if next_time.tzinfo is None:
+        next_time = next_time.replace(tzinfo=timezone.utc)
+    while next_time <= now:
+        next_time += timedelta(days=1)
+    reminder.scheduled_time = next_time
 
 
 def list_reminders(
@@ -109,6 +119,8 @@ def acknowledge_reminder(
             "This reminder does not belong to you", field="reminder_id"
         )
     reminder.last_acknowledged_at = datetime.now(timezone.utc)
+    if reminder.recurrence_rule == "daily":
+        _advance_daily(reminder, reminder.last_acknowledged_at)
     db.commit()
     db.refresh(reminder)
     return reminder
