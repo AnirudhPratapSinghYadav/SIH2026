@@ -10,19 +10,16 @@ export function Login() {
   const [identity, setIdentity] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
-  const [offline, setOffline] = useState(false);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
+    setMessage("");
     const result = await caregiverLogin(identity, password);
     if (!result.ok) {
-      setMessage("Let us try that phone or email and password again.");
+      setMessage(result.message);
       return;
     }
     signInCaregiver(result.accessToken);
-    if (result.offline) {
-      setOffline(true);
-    }
     navigate("/dashboard", { replace: true });
   }
 
@@ -36,6 +33,13 @@ export function Login() {
       <h1 className="mt-6 text-xl font-semibold">Caregiver sign in</h1>
       <p className="mt-2 text-mist-blue">
         This desk is for family. The elderly companion stays on the phone app.
+      </p>
+      <p className="mt-2 text-sm text-mist-blue">
+        Demo: phone <strong>9876543210</strong> or email <strong>demo@smriti.local</strong> · password{" "}
+        <strong>SmritiJudge2026</strong>
+      </p>
+      <p className="mt-2 text-xs text-mist-blue/80">
+        API: {import.meta.env.VITE_API_URL ?? "http://localhost:8000/api/v1"}
       </p>
       <form className="mt-8 space-y-4" onSubmit={onSubmit}>
         <label className="block">
@@ -57,12 +61,7 @@ export function Login() {
             onChange={(event) => setPassword(event.target.value)}
           />
         </label>
-        {message ? <p className="text-tea-garden">{message}</p> : null}
-        {offline ? (
-          <p className="text-mist-blue">
-            API unreachable. Opening with clearly labeled demo data, not live truth.
-          </p>
-        ) : null}
+        {message ? <p className="text-gamosa-red">{message}</p> : null}
         <button
           type="submit"
           className="w-full rounded-lg bg-gamosa-red px-4 py-3 font-semibold text-rice-white"
