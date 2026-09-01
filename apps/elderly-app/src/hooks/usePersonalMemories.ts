@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { loadFamilyMemories, type ApiMemoryItem } from "../api/memories";
 import { useI18n } from "../context/LanguageContext";
+import { INBOUND_SYNC_EVENT } from "../lib/syncEvents";
 
 export function usePersonalMemories() {
   const { language } = useI18n();
@@ -20,8 +21,13 @@ export function usePersonalMemories() {
   useEffect(() => {
     refresh();
     const onOnline = () => refresh();
+    const onSync = () => refresh();
     window.addEventListener("online", onOnline);
-    return () => window.removeEventListener("online", onOnline);
+    window.addEventListener(INBOUND_SYNC_EVENT, onSync);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener(INBOUND_SYNC_EVENT, onSync);
+    };
   }, [refresh]);
 
   const pickTitle = (item: ApiMemoryItem): string => {

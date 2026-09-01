@@ -1,4 +1,5 @@
 import { db } from "../db/dexie";
+import { INBOUND_SYNC_EVENT } from "../lib/syncEvents";
 
 const notifiedKeys = new Set<string>();
 
@@ -54,10 +55,18 @@ async function fireDueReminders(): Promise<void> {
 export function startReminderScheduler(): () => void {
   void requestReminderNotifications();
   void fireDueReminders();
+  const onInbound = () => {
+    notifiedKeys.clear();
+    void fireDueReminders();
+  };
+  window.addEventListener(INBOUND_SYNC_EVENT, onInbound);
   const interval = window.setInterval(() => {
     void fireDueReminders();
   }, 30_000);
-  return () => window.clearInterval(interval);
+  return () => {
+    window.removeEventListener(INBOUND_SYNC_EVENT, onInbound);
+    window.clearInterval(interval);
+  };
 }
 
 export function resetReminderNotificationsForTests(): void {

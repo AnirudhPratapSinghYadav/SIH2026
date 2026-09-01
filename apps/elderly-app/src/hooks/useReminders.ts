@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { acknowledgeReminder, loadRemindersFromCache, syncReminders } from "../api/reminders";
 import { useI18n } from "../context/LanguageContext";
 import type { ReminderCacheRow } from "../db/dexie";
+import { INBOUND_SYNC_EVENT } from "../lib/syncEvents";
 
 export function useReminders() {
   const { language } = useI18n();
@@ -18,6 +19,9 @@ export function useReminders() {
 
   useEffect(() => {
     void refresh();
+    const onSync = () => void refresh();
+    window.addEventListener(INBOUND_SYNC_EVENT, onSync);
+    return () => window.removeEventListener(INBOUND_SYNC_EVENT, onSync);
   }, [refresh]);
 
   const markDone = useCallback(
