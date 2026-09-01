@@ -12,6 +12,7 @@ from app.core.errors import (
     ConflictError,
     ValidationError,
 )
+from app.core.phone import normalize_phone
 from app.core.rate_limit import assert_not_locked, clear_failures, record_failure
 from app.core.security import (
     create_access_token,
@@ -113,13 +114,16 @@ def caregiver_register(
 def caregiver_login(
     body: CaregiverLoginRequest, db: Session = Depends(get_db)
 ) -> TokenPairResponse:
-    key = f"caregiver:{body.phone_or_email.lower()}"
+    identity = body.phone_or_email.strip()
+    normalized = normalize_phone(identity) or identity.lower()
+    key = f"caregiver:{normalized.lower()}"
     assert_not_locked(key)
     caregiver = (
         db.query(Caregiver)
         .filter(
-            (Caregiver.phone_number == body.phone_or_email)
-            | (Caregiver.email == body.phone_or_email)
+            (Caregiver.phone_number == normalized)
+            | (Caregiver.phone_number == identity)
+            | (Caregiver.email == identity.lower())
         )
         .first()
     )
@@ -173,13 +177,14 @@ def elderly_login(
 ) -> TokenPairResponse:
     if body.user_id is None and not body.phone:
         raise ValidationError("Enter a phone number or pairing code")
-    key = f"elderly:{(body.phone or str(body.user_id)).lower()}"
+    phone = normalize_phone(body.phone) if body.phone else None
+    key = f"elderly:{(phone or str(body.user_id)).lower()}"
     assert_not_locked(key)
     query = db.query(User)
     if body.user_id is not None:
         query = query.filter(User.id == body.user_id)
     else:
-        query = query.filter(User.phone_number == body.phone)
+        query = query.filter(User.phone_number == phone)
     user = query.first()
     if user is None or not verify_password(body.pin, user.pin_hash):
         record_failure(key)
