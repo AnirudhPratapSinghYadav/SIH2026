@@ -23,20 +23,37 @@ export function usePersonalMemories() {
   const { data: rows, loading, reload } = useAuthScopedLoader(loadCache, { initial: EMPTY });
 
   // Fresh caregiver uploads should appear here first, not only after the next sync pull:
-  // fetch on mount (network → cache), then re-read the cache.
+  // fetch on mount, when we come back online, and when the tab is focused again.
   useEffect(() => {
-    if (!navigator.onLine) {
-      return;
-    }
-    const snapshot = captureAuthScopedSnapshot();
-    if (!snapshot.userId) {
-      return;
-    }
-    void loadFamilyMemories().then(() => {
-      if (isAuthScopedSnapshotCurrent(snapshot)) {
-        void reload();
+    function refreshFromNetwork() {
+      setOffline(!navigator.onLine);
+      if (!navigator.onLine) {
+        return;
       }
-    });
+      const snapshot = captureAuthScopedSnapshot();
+      if (!snapshot.userId) {
+        return;
+      }
+      void loadFamilyMemories().then(() => {
+        if (isAuthScopedSnapshotCurrent(snapshot)) {
+          void reload();
+        }
+      });
+    }
+    refreshFromNetwork();
+    const onVisible = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+        refreshFromNetwork();
+      }
+    };
+    window.addEventListener("online", refreshFromNetwork);
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", refreshFromNetwork);
+    return () => {
+      window.removeEventListener("online", refreshFromNetwork);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", refreshFromNetwork);
+    };
   }, [reload]);
 
   const pickTitle = (item: ApiMemoryItem): string => {

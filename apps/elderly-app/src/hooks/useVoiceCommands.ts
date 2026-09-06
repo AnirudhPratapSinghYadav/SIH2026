@@ -10,10 +10,13 @@ type Command = { to: string; words: string[] };
  * match English words plus common transliterations of the Assamese ones.
  */
 const COMMANDS: Command[] = [
-  { to: "/games", words: ["game", "games", "play", "khel", "khela"] },
-  { to: "/reminders", words: ["reminder", "reminders", "medicine", "remind", "smarak", "xarok"] },
-  { to: "/memories", words: ["memory", "memories", "photo", "photos", "picture", "smriti", "family"] },
-  { to: "/settings", words: ["setting", "settings", "language", "voice"] },
+  { to: "/games", words: ["game", "games", "play", "khel", "khela", "kheli", "xel", "xhel"] },
+  {
+    to: "/reminders",
+    words: ["reminder", "reminders", "medicine", "remind", "smarak", "smarok", "xarok", "osud", "ousud", "dawai", "dawa"],
+  },
+  { to: "/memories", words: ["memory", "memories", "photo", "photos", "picture", "smriti", "smrity", "family", "foto"] },
+  { to: "/settings", words: ["setting", "settings", "language", "voice", "seting", "settiing"] },
 ];
 
 export function matchVoiceCommand(transcript: string): string | null {

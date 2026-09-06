@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { elderlyLogin } from "../api/auth";
+import { elderlyLogin, loginFailMessageKey } from "../api/auth";
 import { useI18n } from "../context/LanguageContext";
 import { db } from "../db/dexie";
 import { persistAuthSession } from "../lib/authStorage";
@@ -26,7 +26,7 @@ export function useElderlyLogin() {
     try {
       const result = await elderlyLogin(phone, pin);
       if (!result.ok) {
-        setMessage(result.message || tx("pinRetry"));
+        setMessage(tx(loginFailMessageKey(result.reason)));
         return;
       }
       persistAuthSession(result.accessToken, result.userId);

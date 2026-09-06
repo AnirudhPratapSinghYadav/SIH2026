@@ -10,6 +10,8 @@ export function Memories() {
     Awaited<ReturnType<typeof loadMemories>> | null
   >(null);
   const [title, setTitle] = useState("");
+  const [peopleTagged, setPeopleTagged] = useState("");
+  const [location, setLocation] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -43,6 +45,8 @@ export function Memories() {
       userId: bundle.patientId,
       file,
       titleEn: title.trim(),
+      peopleTagged: peopleTagged.trim() || title.trim(),
+      location: location.trim() || undefined,
     });
 
     setBusy(false);
@@ -50,6 +54,8 @@ export function Memories() {
     if (result.ok) {
       setActionMessage("");
       setTitle("");
+      setPeopleTagged("");
+      setLocation("");
       setFile(null);
       setConsent(false);
       await refresh();
@@ -97,6 +103,26 @@ export function Memories() {
               value={title}
               onChange={(event) => setTitle(event.target.value)}
               placeholder="Family wedding"
+            />
+          </label>
+
+          <label className="block text-sm font-medium text-deep-hill">
+            Who is in the photo
+            <input
+              className="mt-1.5 w-full rounded-xl border border-sand bg-sand/20 px-3.5 py-2.5 transition-colors focus:border-tea-garden focus:bg-white focus:outline-none focus:ring-1 focus:ring-tea-garden"
+              value={peopleTagged}
+              onChange={(event) => setPeopleTagged(event.target.value)}
+              placeholder="Grandmother, Anirudh"
+            />
+          </label>
+
+          <label className="block text-sm font-medium text-deep-hill">
+            Place
+            <input
+              className="mt-1.5 w-full rounded-xl border border-sand bg-sand/20 px-3.5 py-2.5 transition-colors focus:border-tea-garden focus:bg-white focus:outline-none focus:ring-1 focus:ring-tea-garden"
+              value={location}
+              onChange={(event) => setLocation(event.target.value)}
+              placeholder="Guwahati"
             />
           </label>
 

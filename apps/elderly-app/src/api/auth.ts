@@ -11,9 +11,27 @@ export type ElderlyLoginOk = {
 
 export type ElderlyLoginFail = {
   ok: false;
-  reason: "pin" | "rejected" | "offline_unpaired" | "network";
+  reason: "pin" | "phone" | "rejected" | "offline_unpaired" | "network" | "no_token";
   message: string;
 };
+
+export function loginFailMessageKey(
+  reason: ElderlyLoginFail["reason"],
+): "loginPinShort" | "loginPhoneInvalid" | "loginCannotReach" | "loginNoSession" | "pinRetry" {
+  if (reason === "pin") {
+    return "loginPinShort";
+  }
+  if (reason === "phone") {
+    return "loginPhoneInvalid";
+  }
+  if (reason === "network") {
+    return "loginCannotReach";
+  }
+  if (reason === "no_token") {
+    return "loginNoSession";
+  }
+  return "pinRetry";
+}
 
 export type ElderlyLoginResult = ElderlyLoginOk | ElderlyLoginFail;
 
@@ -78,7 +96,7 @@ export async function elderlyLogin(phone: string, pin: string): Promise<ElderlyL
   }
   const normalizedPhone = normalizePhone(phone);
   if (normalizedPhone.length < 10) {
-    return { ok: false, reason: "pin", message: "Enter a valid 10-digit phone number." };
+    return { ok: false, reason: "phone", message: "Enter a valid 10-digit phone number." };
   }
   try {
     const response = await fetch(`${API_BASE}/auth/user/login`, {
@@ -92,7 +110,7 @@ export async function elderlyLogin(phone: string, pin: string): Promise<ElderlyL
     const data: unknown = await response.json();
     const accessToken = parseAccessToken(data);
     if (!accessToken) {
-      return { ok: false, reason: "rejected", message: "Server did not return a session token." };
+      return { ok: false, reason: "no_token", message: "Server did not return a session token." };
     }
     const userId = await readUserIdFromMe(accessToken);
     return { ok: true, accessToken, userId, offline: false };

@@ -2,9 +2,12 @@ import { API_BASE } from "../api/auth";
 import { prefetchPrompts, readTtsClip, writeTtsClip } from "./ttsCache";
 
 const LANG = "as";
-const PROBE_TTL_MS = 60_000;
+export const PROBE_OK_TTL_MS = 60_000;
+export const PROBE_FAIL_TTL_MS = 8_000;
+/** Full clip download budget (prefetch). Speak races this at ~2.5s. */
+export const TTS_NETWORK_TIMEOUT_MS = 10_000;
 
-type Probe = { value: boolean; at: number };
+type Probe = { value: boolean; at: number; ttl: number };
 
 let probe: Probe | null = null;
 let probeInFlight: Promise<boolean> | null = null;
@@ -13,22 +16,61 @@ const inflight = new Map<string, Promise<Blob | null>>();
 let currentAudio: HTMLAudioElement | null = null;
 let currentUrl: string | null = null;
 
+function writeProbe(value: boolean, ttl = value ? PROBE_OK_TTL_MS : PROBE_FAIL_TTL_MS): void {
+  probe = { value, at: Date.now(), ttl };
+}
+
+/** Status can be "keys present" while the pipeline is 503 — treat that as down. */
+export function markBhashiniUnavailable(): void {
+  writeProbe(false);
+}
+
+export function resetBhashiniProbeForTests(): void {
+  probe = null;
+  probeInFlight = null;
+}
+
+export function peekBhashiniProbeForTests(): Probe | null {
+  return probe;
+}
+
+export function isBhashiniCurrentlyAvailable(): boolean {
+  if (!probe) {
+    return false;
+  }
+  if (Date.now() - probe.at >= probe.ttl) {
+    return false;
+  }
+  return probe.value;
+}
+
+/** True only when a recent probe/fetch proved the pipeline is down. Unknown → false. */
+export function isBhashiniKnownDown(): boolean {
+  if (!probe) {
+    return false;
+  }
+  if (Date.now() - probe.at >= probe.ttl) {
+    return false;
+  }
+  return !probe.value;
+}
+
 if (typeof window !== "undefined") {
   // A stale "offline" probe must never survive connectivity returning.
   window.addEventListener("online", () => {
     probe = null;
   });
   window.addEventListener("offline", () => {
-    probe = { value: false, at: Date.now() };
+    writeProbe(false);
   });
 }
 
 export async function checkBhashiniTts(force = false): Promise<boolean> {
-  if (!force && probe && Date.now() - probe.at < PROBE_TTL_MS) {
+  if (!force && probe && Date.now() - probe.at < probe.ttl) {
     return probe.value;
   }
   if (typeof navigator !== "undefined" && !navigator.onLine) {
-    probe = { value: false, at: Date.now() };
+    writeProbe(false);
     return false;
   }
   if (probeInFlight) {
@@ -37,20 +79,19 @@ export async function checkBhashiniTts(force = false): Promise<boolean> {
   probeInFlight = (async () => {
     try {
       const controller = new AbortController();
-      const timer = window.setTimeout(() => controller.abort(), 4000);
+      const timer = setTimeout(() => controller.abort(), 4000);
       const response = await fetch(`${API_BASE}/voice/status`, { signal: controller.signal });
-      window.clearTimeout(timer);
+      clearTimeout(timer);
       if (!response.ok) {
-        probe = { value: false, at: Date.now() };
+        writeProbe(false);
         return false;
       }
       const body = (await response.json()) as { bhashini_assamese_tts?: boolean };
       const value = Boolean(body.bhashini_assamese_tts);
-      probe = { value, at: Date.now() };
+      writeProbe(value);
       return value;
     } catch {
-      // Short TTL on failure so a flaky start is retried soon.
-      probe = { value: false, at: Date.now() - PROBE_TTL_MS + 10_000 };
+      writeProbe(false);
       return false;
     } finally {
       probeInFlight = null;
@@ -61,17 +102,23 @@ export async function checkBhashiniTts(force = false): Promise<boolean> {
 
 async function fetchClipFromNetwork(text: string): Promise<Blob | null> {
   try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TTS_NETWORK_TIMEOUT_MS);
     const response = await fetch(`${API_BASE}/voice/assamese-tts`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "audio/wav" },
       body: JSON.stringify({ text }),
+      signal: controller.signal,
     });
+    clearTimeout(timer);
     if (!response.ok) {
+      markBhashiniUnavailable();
       return null;
     }
     const blob = await response.blob();
     return blob.size ? blob : null;
   } catch {
+    markBhashiniUnavailable();
     return null;
   }
 }

@@ -90,7 +90,7 @@ export function Reminders() {
               <div className="min-w-0 flex-1">
                 <p className="truncate text-body text-warm-muted line-through">{item.title}</p>
                 <p className="text-caption text-warm-muted">
-                  {formatWhen(item.scheduledTime, language, tx, now)} · {tx("markedDone")}
+                  {formatWhen(item.lastAcknowledgedAt ?? item.scheduledTime, language, tx, now)} · {tx("markedDone")}
                 </p>
               </div>
             </motion.article>

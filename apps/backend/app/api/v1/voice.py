@@ -43,7 +43,10 @@ async def assamese_tts(body: TtsRequest) -> Response:
     return Response(
         content=audio,
         media_type="audio/wav",
-        headers={"X-TTS-Provider": "bhashini"},
+        headers={
+            "X-TTS-Provider": "bhashini",
+            "Cache-Control": "public, max-age=86400",
+        },
     )
 
 

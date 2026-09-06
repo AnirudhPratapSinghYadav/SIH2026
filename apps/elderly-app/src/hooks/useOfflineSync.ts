@@ -85,8 +85,16 @@ export function useOfflineSync() {
       }
     }
 
+    function onVisible() {
+      if (typeof document !== "undefined" && document.visibilityState === "visible" && navigator.onLine) {
+        void runCycle();
+      }
+    }
+
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
+    window.addEventListener("focus", onVisible);
+    document.addEventListener("visibilitychange", onVisible);
     window.addEventListener(AUTH_SESSION_CHANGED_EVENT, onAuthSessionChanged);
     void runCycle().then(async (flushed) => {
       if (flushed === 0 && navigator.onLine && (await pendingOutboxCount()) > 0) {
@@ -103,6 +111,8 @@ export function useOfflineSync() {
     return () => {
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
+      window.removeEventListener("focus", onVisible);
+      document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, onAuthSessionChanged);
       if (retryTimer) {
         window.clearTimeout(retryTimer);

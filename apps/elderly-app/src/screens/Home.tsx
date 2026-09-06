@@ -135,6 +135,9 @@ export function Home() {
           <p className="mt-2 text-center text-caption text-warm-muted">
             {voice.lastResult === "miss" ? tx("voiceNotUnderstood") : tx("voiceCommandHelp")}
           </p>
+          {language === "as" ? (
+            <p className="mt-1 text-center text-caption text-warm-muted">{tx("voiceListenEnglishNote")}</p>
+          ) : null}
         </div>
       ) : null}
     </main>

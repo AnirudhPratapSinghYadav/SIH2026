@@ -10,28 +10,28 @@ import {
 } from "react";
 
 import { useI18n } from "../context/LanguageContext";
-import type { MessageKey } from "../i18n";
+import { t, type MessageKey } from "../i18n";
 import { useListening } from "./useListening";
 import {
   checkBhashiniTts,
   fetchAssameseClip,
   getCachedAssameseClip,
+  isBhashiniCurrentlyAvailable,
+  isBhashiniKnownDown,
   playBhashiniBlob,
   prefetchAssamesePrompts,
   stopBhashini,
   warmAssameseClip,
 } from "./bhashiniTts";
-import { canWebSpeechSay, useSpeech } from "./useSpeech";
+import { useSpeech } from "./useSpeech";
 
 const voiceKey = "smriti.voice";
 const rateKey = "smriti.voiceRate";
 
 const NORMAL_RATE = 0.92;
 const SLOW_RATE = 0.8;
-/** How long we wait for an uncached Bhashini clip before falling back to Web Speech. */
-const MISS_GRACE_MS = 700;
-/** When Web Speech has no Assamese-capable voice, wait for Bhashini instead of silence. */
-const MISS_GRACE_NO_FALLBACK_MS = 6500;
+/** Don't block the UI waiting for first audio; Assamese never falls back to English TTS. */
+export const ASSAMESE_MISS_GRACE_MS = 2500;
 
 /**
  * Every prompt the companion speaks on the demo path, in the order the user
@@ -184,14 +184,34 @@ export function CompanionVoiceProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // Warm the clip cache for the whole demo path when Assamese + Bhashini + online.
+  // Prefetch demo-path prompts once Assamese is selected and the pipeline answers.
+  // Uses `t("as")` (not `tx`) so text-size changes do not restart the queue.
   useEffect(() => {
-    if (language !== "as" || !bhashiniAvailable || !navigator.onLine) {
+    if (language !== "as" || !navigator.onLine) {
       return;
     }
-    const texts = PREFETCH_KEYS.map((key) => tx(key));
-    void prefetchAssamesePrompts(texts);
-  }, [bhashiniAvailable, language, tx]);
+    let cancelled = false;
+    const texts = PREFETCH_KEYS.map((key) => t("as", key));
+    const run = async (forceProbe: boolean) => {
+      const ok = await checkBhashiniTts(forceProbe);
+      if (cancelled || !ok) {
+        return;
+      }
+      if (!cancelled) {
+        setBhashiniAvailable(true);
+      }
+      await prefetchAssamesePrompts(texts);
+    };
+    void run(false);
+    const onOnline = () => {
+      void run(true);
+    };
+    window.addEventListener("online", onOnline);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("online", onOnline);
+    };
+  }, [language]);
 
   const cancel = useCallback(() => {
     speakSeq.current += 1;
@@ -213,11 +233,10 @@ export function CompanionVoiceProvider({ children }: { children: ReactNode }) {
       const lang = languageRef.current;
       const rate = slowRef.current ? SLOW_RATE : NORMAL_RATE;
 
-      if (lang === "as" && bhashiniRef.current) {
-        const webCanSay = canWebSpeechSay("as");
+      if (lang === "as") {
         let clip = await getCachedAssameseClip(trimmed);
-        if (!clip && navigator.onLine) {
-          clip = await raceClip(trimmed, webCanSay ? MISS_GRACE_MS : MISS_GRACE_NO_FALLBACK_MS);
+        if (!clip && navigator.onLine && !isBhashiniKnownDown()) {
+          clip = await raceClip(trimmed, ASSAMESE_MISS_GRACE_MS);
         }
         if (seq !== speakSeq.current) {
           return; // superseded while we were fetching
@@ -234,11 +253,15 @@ export function CompanionVoiceProvider({ children }: { children: ReactNode }) {
           });
           return;
         }
-        // Miss: warm the cache in the background and fall through to Web Speech now.
-        warmAssameseClip(trimmed);
-        if (!webCanSay) {
-          return;
+        // Miss or timeout: stay silent. English Web Speech turns Assamese into gibberish.
+        if (navigator.onLine) {
+          warmAssameseClip(trimmed);
         }
+        if (!isBhashiniCurrentlyAvailable()) {
+          setBhashiniAvailable(false);
+          bhashiniRef.current = false;
+        }
+        return;
       }
       await speak(trimmed, { language: lang, rate });
     },

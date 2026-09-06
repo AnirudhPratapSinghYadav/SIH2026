@@ -139,9 +139,13 @@ export async function prefetchPrompts(
 ): Promise<void> {
   const unique = Array.from(new Set(texts.map((value) => value.trim()).filter(Boolean)));
   const queue = unique.slice();
+  let failures = 0;
 
   async function worker() {
     while (queue.length > 0) {
+      if (failures >= 2) {
+        return;
+      }
       const text = queue.shift();
       if (!text) {
         return;
@@ -155,10 +159,13 @@ export async function prefetchPrompts(
         }
         const blob = await fetcher(text);
         if (blob) {
+          failures = 0;
           await writeTtsClip(lang, text, blob);
+        } else {
+          failures += 1;
         }
       } catch {
-        // Ignore individual failures; the next play will retry the network.
+        failures += 1;
       }
     }
   }

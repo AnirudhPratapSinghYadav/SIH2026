@@ -67,13 +67,15 @@ export function GameSelect() {
             <Tile
               key={game.path}
               to={game.path}
-              className={`relative min-h-[136px] flex-col !items-start justify-between gap-3 py-4 ${
-                isDone ? "tile-done" : ""
+              className={`relative min-h-[136px] min-w-0 overflow-hidden flex-col !items-start justify-between gap-3 py-4 ${
+                isDone ? "tile-done pr-10" : ""
               }`}
               ariaLabel={`${tx(game.nameKey)}. ${tx(game.hintKey)}${isDone ? ` ${tx("doneToday")}` : ""}`}
             >
               <Art game={game} />
-              <span className="block text-button-label leading-tight">{tx(game.nameKey)}</span>
+              <span className="block min-w-0 max-w-full break-words text-button-label leading-tight">
+                {tx(game.nameKey)}
+              </span>
               {isDone ? <DoneTick label={tx("doneToday")} /> : null}
             </Tile>
           );

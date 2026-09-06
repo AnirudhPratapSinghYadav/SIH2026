@@ -99,3 +99,21 @@ export function parseTimestampMs(value: string): number {
   const ms = Date.parse(value);
   return Number.isNaN(ms) ? 0 : ms;
 }
+
+/**
+ * Home card: hide completed one-off reminders, but keep daily/weekly so the
+ * next rolled slot still shows after today's ack.
+ */
+export function pickNextHomeReminder<T extends { done: number; recurrenceRule?: string | null; scheduledTime: string }>(
+  rows: T[],
+): T | undefined {
+  const upcoming = rows.filter((row) => {
+    const rule = normalizeRecurrence(row.recurrenceRule);
+    if (rule === "once") {
+      return row.done === 0;
+    }
+    return true;
+  });
+  upcoming.sort((a, b) => parseTimestampMs(a.scheduledTime) - parseTimestampMs(b.scheduledTime));
+  return upcoming[0];
+}
