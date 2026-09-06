@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isOccurrenceDone, mapReminderToCacheRow, normalizeRecurrence } from "./reminderMapping";
+import { isOccurrenceDone, mapReminderToCacheRow, normalizeRecurrence, pickNextHomeReminder } from "./reminderMapping";
 
 describe("normalizeRecurrence", () => {
   it("collapses unknown rules to once", () => {
@@ -63,6 +63,31 @@ describe("mapReminderToCacheRow", () => {
     expect(row.title).toBe("সন্ধিয়াৰ ঔষধ");
     expect(row.recurrenceRule).toBe("daily");
     expect(row.done).toBe(0);
+  });
+
+  it("Home keeps a daily reminder after today's ack so the next slot still shows", () => {
+    const next = pickNextHomeReminder([
+      {
+        done: 1,
+        recurrenceRule: "once" as const,
+        scheduledTime: "2026-09-05T08:00:00.000Z",
+      },
+      {
+        done: 1,
+        recurrenceRule: "daily" as const,
+        scheduledTime: "2026-09-06T14:30:00.000Z",
+      },
+    ]);
+    expect(next?.recurrenceRule).toBe("daily");
+    expect(next?.scheduledTime).toBe("2026-09-06T14:30:00.000Z");
+  });
+
+  it("Home hides completed one-off reminders", () => {
+    expect(
+      pickNextHomeReminder([
+        { done: 1, recurrenceRule: "once", scheduledTime: "2026-09-05T08:00:00.000Z" },
+      ]),
+    ).toBeUndefined();
   });
 
   it("honours an explicit doneOverride", () => {

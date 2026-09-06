@@ -47,3 +47,22 @@ def test_assamese_tts_unconfigured_returns_503(unconfigured: None) -> None:
 def test_assamese_tts_rejects_empty_text() -> None:
     response = client.post("/api/v1/voice/assamese-tts", json={"text": ""})
     assert response.status_code == 422
+
+
+def test_tts_memory_cache_roundtrip() -> None:
+    bhashini_tts.clear_tts_cache()
+    bhashini_tts._cache_put("নমস্কাৰ", b"WAVDATA")  # noqa: SLF001
+    assert bhashini_tts._cache_get("নমস্কাৰ") == b"WAVDATA"  # noqa: SLF001
+
+
+def test_assamese_tts_sets_cache_headers(
+    configured: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def fake_synth(_text: str) -> bytes:
+        return b"RIFF....WAV"
+
+    monkeypatch.setattr(bhashini_tts, "synthesize_assamese", fake_synth)
+    response = client.post("/api/v1/voice/assamese-tts", json={"text": "নমস্কাৰ"})
+    assert response.status_code == 200
+    assert response.headers.get("cache-control") == "public, max-age=86400"
+    assert response.headers.get("x-tts-provider") == "bhashini"
