@@ -24,6 +24,8 @@ export function ReminiscenceHub() {
             alt=""
             aria-hidden="true"
             className="h-20 w-20 shrink-0 rounded-control object-cover"
+            loading="lazy"
+            decoding="async"
           />
           <span className="min-w-0 flex-1">
             <span className="block text-button-label">{tx("memoriesCultural")}</span>

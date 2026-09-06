@@ -6,7 +6,6 @@ import { OfflineMark } from "../components/OfflineMark";
 import { SeasonChip } from "../components/SeasonChip";
 import { Tile } from "../components/Tile";
 import { useI18n } from "../context/LanguageContext";
-import { GAME_ASSETS } from "../data/gameAssets";
 import { useHomeReminder } from "../hooks/useHomeReminder";
 import { useNow } from "../hooks/useNow";
 import { useVoiceCommands } from "../hooks/useVoiceCommands";
@@ -30,7 +29,6 @@ export function Home() {
     <main className="pb-4">
       {/* Reality orientation card: greeting · weekday · date · time · next reminder */}
       <section className="reality-card px-5 pb-5 pt-4" aria-live="polite">
-        <img src={GAME_ASSETS.hillLandscape} alt="" className="reality-art" aria-hidden="true" />
         <div className="relative flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <CompanionSit speaking={isSpeaking} size="sm" />

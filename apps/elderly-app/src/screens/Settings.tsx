@@ -5,6 +5,7 @@ import { Chrome } from "../components/Chrome";
 import { LargeButton } from "../components/LargeButton";
 import { useI18n } from "../context/LanguageContext";
 import { clearAuthSession } from "../lib/authStorage";
+import { SPLASH_STORAGE_KEY } from "../lib/splashGate";
 import {
   canRequestReminderAlerts,
   handleReminderAlertButtonClick,
@@ -152,7 +153,7 @@ export function Settings() {
             <LargeButton
               onClick={() => {
                 clearAuthSession();
-                window.sessionStorage.removeItem("smriti.splash");
+                window.sessionStorage.removeItem(SPLASH_STORAGE_KEY);
                 navigate("/login", { replace: true });
               }}
             >

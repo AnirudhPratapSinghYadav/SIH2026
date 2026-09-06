@@ -42,6 +42,7 @@ export function FaceRecallGame() {
           src={current.url}
           alt=""
           className="bloom h-56 w-full object-cover"
+          decoding="async"
         />
       </div>
       <p className="mb-3 text-body-lg">{question}</p>

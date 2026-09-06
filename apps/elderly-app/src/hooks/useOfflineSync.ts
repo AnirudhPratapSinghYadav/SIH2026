@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { failedOutboxCount, pendingOutboxCount } from "../db/syncOutbox";
 import { captureAuthScopedSnapshot, isAuthScopedSnapshotCurrent } from "../lib/authLoadScope";
 import { readAccessToken } from "../lib/authStorage";
+import { whenSplashComplete } from "../lib/splashGate";
 import { AUTH_SESSION_CHANGED_EVENT, runSyncCycle } from "../lib/syncCycle";
 
 const RETRY_MS = [5000, 15000, 45000, 120000];
@@ -96,10 +97,13 @@ export function useOfflineSync() {
     window.addEventListener("focus", onVisible);
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener(AUTH_SESSION_CHANGED_EVENT, onAuthSessionChanged);
-    void runCycle().then(async (flushed) => {
-      if (flushed === 0 && navigator.onLine && (await pendingOutboxCount()) > 0) {
-        scheduleRetry();
-      }
+
+    const stopWaiting = whenSplashComplete(() => {
+      void runCycle().then(async (flushed) => {
+        if (flushed === 0 && navigator.onLine && (await pendingOutboxCount()) > 0) {
+          scheduleRetry();
+        }
+      });
     });
 
     const interval = window.setInterval(() => {
@@ -109,6 +113,7 @@ export function useOfflineSync() {
     }, 60000);
 
     return () => {
+      stopWaiting();
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
       window.removeEventListener("focus", onVisible);

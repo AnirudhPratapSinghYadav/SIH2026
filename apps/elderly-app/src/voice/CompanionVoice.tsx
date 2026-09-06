@@ -11,6 +11,7 @@ import {
 
 import { useI18n } from "../context/LanguageContext";
 import { t, type MessageKey } from "../i18n";
+import { whenSplashComplete } from "../lib/splashGate";
 import { useListening } from "./useListening";
 import {
   checkBhashiniTts,
@@ -34,22 +35,21 @@ const SLOW_RATE = 0.8;
 export const ASSAMESE_MISS_GRACE_MS = 2500;
 
 /**
- * Every prompt the companion speaks on the demo path, in the order the user
- * meets them. Prefetched into the clip cache on start so Assamese plays instantly.
+ * Next-screen lines only. Splash never downloads the full demo catalogue.
  */
-export const PREFETCH_KEYS: MessageKey[] = [
-  // Splash + Login
-  "splashWelcome",
+export const PREFETCH_SOON_KEYS: MessageKey[] = [
   "loginCompanion",
   "pinRetry",
-  // Home
   "greetMorning",
   "greetAfternoon",
   "greetEvening",
+];
+
+/** Game / result lines — idle after splash, never on first paint. */
+export const PREFETCH_LATER_KEYS: MessageKey[] = [
   "dayClear",
   "nextReminder",
   "markedDone",
-  // Game select
   "chooseActivity",
   "memoryMatch",
   "attention",
@@ -58,7 +58,6 @@ export const PREFETCH_KEYS: MessageKey[] = [
   "simpleArithmetic",
   "pathMaze",
   "faceRecall",
-  // In-game hints and nudges
   "memoryHint",
   "pairFound",
   "allPairs",
@@ -76,13 +75,14 @@ export const PREFETCH_KEYS: MessageKey[] = [
   "whoIsThis",
   "tryAgainGentle",
   "gettingReady",
-  // Results
   "youDidWell",
   "resultSaved",
   "resultHint",
   "adaptiveEasier",
   "adaptiveHarder",
 ];
+
+export const PREFETCH_KEYS: MessageKey[] = [...PREFETCH_SOON_KEYS, ...PREFETCH_LATER_KEYS];
 
 type CompanionVoiceValue = {
   voiceEnabled: boolean;
@@ -184,32 +184,61 @@ export function CompanionVoiceProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // Prefetch demo-path prompts once Assamese is selected and the pipeline answers.
+  // Prefetch after splash only. Soon = login/home; later = games, on idle.
   // Uses `t("as")` (not `tx`) so text-size changes do not restart the queue.
   useEffect(() => {
     if (language !== "as" || !navigator.onLine) {
       return;
     }
     let cancelled = false;
-    const texts = PREFETCH_KEYS.map((key) => t("as", key));
+    let idleHandle: number | undefined;
+    let laterTimer: number | undefined;
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+
+    const runLater = () => {
+      if (cancelled) {
+        return;
+      }
+      void prefetchAssamesePrompts(PREFETCH_LATER_KEYS.map((key) => t("as", key)));
+    };
+
     const run = async (forceProbe: boolean) => {
       const ok = await checkBhashiniTts(forceProbe);
       if (cancelled || !ok) {
         return;
       }
-      if (!cancelled) {
-        setBhashiniAvailable(true);
+      setBhashiniAvailable(true);
+      await prefetchAssamesePrompts(PREFETCH_SOON_KEYS.map((key) => t("as", key)));
+      if (cancelled) {
+        return;
       }
-      await prefetchAssamesePrompts(texts);
+      if (idleWindow.requestIdleCallback) {
+        idleHandle = idleWindow.requestIdleCallback(runLater, { timeout: 8000 });
+      } else {
+        laterTimer = window.setTimeout(runLater, 2500);
+      }
     };
-    void run(false);
+
+    const stopWaiting = whenSplashComplete(() => {
+      void run(false);
+    });
     const onOnline = () => {
       void run(true);
     };
     window.addEventListener("online", onOnline);
     return () => {
       cancelled = true;
+      stopWaiting();
       window.removeEventListener("online", onOnline);
+      if (idleHandle !== undefined) {
+        idleWindow.cancelIdleCallback?.(idleHandle);
+      }
+      if (laterTimer !== undefined) {
+        window.clearTimeout(laterTimer);
+      }
     };
   }, [language]);
 
@@ -387,7 +416,7 @@ export function useSpeakOnMount(key: MessageKey, delayMs = 600) {
  * Does not re-speak on remounts or language flicker within the same session.
  */
 export function useSpeakOncePerSession(id: string, text: string, delayMs = 400) {
-  const { voiceEnabled, speakText } = useCompanionVoice();
+  const { voiceEnabled, speakText, stopSpeaking } = useCompanionVoice();
 
   useEffect(() => {
     if (!voiceEnabled || !text.trim()) {
@@ -401,8 +430,11 @@ export function useSpeakOncePerSession(id: string, text: string, delayMs = 400) 
       window.sessionStorage.setItem(storageKey, "1");
       speakText(text);
     }, delayMs);
-    return () => window.clearTimeout(timer);
-  }, [delayMs, id, speakText, text, voiceEnabled]);
+    return () => {
+      window.clearTimeout(timer);
+      stopSpeaking();
+    };
+  }, [delayMs, id, speakText, stopSpeaking, text, voiceEnabled]);
 }
 
 /** Speaks when visible instruction/nudge text changes (pair found, gentle retry, etc.). */

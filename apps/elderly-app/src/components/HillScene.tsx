@@ -12,6 +12,8 @@ export function HillScene({ className = "" }: HillSceneProps) {
       alt=""
       className={`object-cover ${className}`}
       aria-hidden="true"
+      loading="lazy"
+      decoding="async"
     />
   );
 }

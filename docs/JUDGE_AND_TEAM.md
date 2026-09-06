@@ -31,7 +31,7 @@ We are **not** a diagnostic tool. Scores are personal baselines, not a dementia 
 
 **Why this stack, not the PDF’s React Native + SQLite + RL:**
 
-- **PWA + Dexie** — installable on a cheap Android without Play review; IndexedDB survives airplane mode; one codebase for judges (URL) and family (home screen / APK wrapper).
+- **PWA + Dexie** — install as PWA (Add to Home Screen) on a cheap Android without Play review; IndexedDB survives airplane mode; one codebase for judges (URL) and family (home screen).
 - **FastAPI + Postgres** — typed API, Alembic migrations, JWT + role checks, one source of truth for caregiver and elderly.
 - **Rule-based 3-up/2-down staircase** — adaptive difficulty the team can explain in 30 seconds. No RL model, no fake “AI diagnosis”.
 - **Bhashini only for Assamese TTS** — when `BHASHINI_API_KEY` + `BHASHINI_TTS_SERVICE_ID` are set. Otherwise Web Speech (often `bn-IN` / `hi-IN` / `en-IN`). STT is English-only; Assamese UI hides the mic and tells the user to tap.
@@ -210,21 +210,14 @@ Then paste the two Vercel origins into Render `ALLOWED_ORIGINS` (no trailing sla
 
 ---
 
-## 10. Android APK
+## 10. Install as PWA (Add to Home Screen)
 
-There is **no APK in this repo**. A Play-signed APK needs a public HTTPS PWA URL.
+There is **no APK**. The elderly app is a Progressive Web App only.
 
 After the elderly Vercel URL is live:
 
-1. Open https://www.pwabuilder.com
-2. Paste `https://<elderly>.vercel.app` → Start
-3. **Package for stores → Android**
-   - Package ID: `in.smriti.elderly`
-   - App name / launcher: `Smriti`
-   - Display: standalone
-4. Download the zip (`Smriti.apk` + `assetlinks.json`)
-5. Sideload the APK, or `adb install -r Smriti.apk`
-6. Paste the SHA-256 from that zip into `apps/elderly-app/public/.well-known/assetlinks.json` (replace the `TODO_REPLACE_…` placeholder), commit, let Vercel redeploy — that removes the Chrome URL bar.
+1. **Android / Chrome** — open `https://<elderly>.vercel.app` → ⋮ → **Add to Home screen** / **Install app**.
+2. **iPhone / Safari** — open the same URL → Share → **Add to Home Screen**.
 
 Manifest already has `id`, `name`, `start_url`, `display: standalone`, `orientation: portrait`, 192/512 `any` + `maskable` icons. `vercel.json` serves `sw.js` and the manifest with `no-cache`.
 

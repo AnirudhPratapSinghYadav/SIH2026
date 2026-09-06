@@ -9,10 +9,8 @@ export default defineConfig({
     VitePWA({
       registerType: "autoUpdate",
       includeManifestIcons: false,
-      // Manifest fields below are what PWABuilder / Bubblewrap (TWA) require to
-      // package the PWA as an Android APK: id, name, short_name, start_url,
-      // scope, display, colours, portrait orientation, 192/512 "any" icons plus
-      // "maskable" variants. Keep `id: "/"` — scripts/verify-pwa-build.mjs asserts it.
+      // Installable PWA (Add to Home Screen). Keep `id: "/"` —
+      // scripts/verify-pwa-build.mjs asserts it.
       manifest: {
         id: "/",
         name: "Smriti",

@@ -8,9 +8,12 @@ import { LanguageProvider } from "./context/LanguageContext";
 import { OfflineSyncProvider } from "./context/OfflineSyncContext";
 import { CompanionVoiceProvider } from "./voice/CompanionVoice";
 import { startReminderScheduler } from "./lib/reminderScheduler";
+import { whenSplashComplete } from "./lib/splashGate";
 import "./index.css";
 
-registerSW({ immediate: true });
+whenSplashComplete(() => {
+  registerSW({ immediate: true });
+});
 
 startReminderScheduler();
 

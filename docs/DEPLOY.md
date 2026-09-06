@@ -1,4 +1,4 @@
-# Smriti — deploy guide (Render + Vercel + Android APK)
+# Smriti — deploy guide (Render + Vercel + PWA)
 
 Teammate product map (problem statement → what we built): [`JUDGE_AND_TEAM.md`](JUDGE_AND_TEAM.md).
 
@@ -9,10 +9,9 @@ Target topology:
 | FastAPI API + Postgres | Render (Blueprint) | `render.yaml` (repo root) |
 | Caregiver dashboard (Vite SPA) | Vercel project #1 | `apps/caregiver-dashboard/vercel.json` |
 | Elderly PWA (Vite + service worker) | Vercel project #2 | `apps/elderly-app/vercel.json` |
-| Android APK of the elderly PWA | Trusted Web Activity (Bubblewrap) or PWABuilder | `apps/elderly-app/android/twa-manifest.json`, `apps/elderly-app/public/.well-known/assetlinks.json` |
 
 Pick the Vercel project names **before** you start — they become the public URLs and go into
-CORS and the APK. The defaults used everywhere below:
+CORS. The defaults used everywhere below:
 
 ```
 https://smriti-elderly.vercel.app        (elderly PWA)
@@ -150,88 +149,19 @@ Already seeded at boot (step 1). Credentials:
 
 ---
 
-## 6. Android APK
+## 6. Install as PWA (Add to Home Screen)
 
-Both routes wrap the **public HTTPS** elderly URL in a Trusted Web Activity (TWA). The APK is a
-thin Android shell; the app itself is the Vercel deployment, so a redeploy updates the "app"
-without a new APK. Until Digital Asset Links are verified (step 6.3) Android shows a slim
-browser bar at the top — the app still works.
+There is **no APK**. Judges and family install the elderly app from the live HTTPS URL.
 
-### 6.1 Route A — Bubblewrap (already prepared on this laptop)
+After `https://smriti-elderly.vercel.app` is live:
 
-What exists locally (all on `D:` because `C:` is full):
+1. **Android / Chrome** — open the elderly URL → ⋮ → **Add to Home screen** / **Install app** → confirm.
+2. **iPhone / Safari** — open the elderly URL → Share → **Add to Home Screen**.
 
-| Item | Location |
-|---|---|
-| Bubblewrap CLI 1.25.0 | `D:\tools\bubblewrap\node_modules\@bubblewrap\cli\bin\bubblewrap.js` |
-| Bubblewrap config (reuses JDK 17 + SDK) | `%USERPROFILE%\.bubblewrap\config.json` → `{"jdkPath":"D:\\jdk17","androidSdkPath":"D:\\Android\\Sdk"}` |
-| JDK 17 (Temurin) | `C:\Program Files\Eclipse Adoptium\jdk-17.0.17.10-hotspot`; `D:\jdk17` is a junction to it (Bubblewrap breaks on the space in "Program Files" when it shells out to `apksigner`) |
-| Android SDK (build-tools 34/36.0/36.1, platforms 30–36) | `D:\Android\Sdk` (`bin` is a junction to `cmdline-tools\latest\bin` so Bubblewrap's SDK check passes) |
-| Gradle home (8.11.1 + AGP 8.9.1 cached) | `D:\.gradle` (`GRADLE_USER_HOME`) |
-| TWA project + signing keystore | `D:\smriti-twa\` (`twa-manifest.json`, `smriti-elderly.keystore`, alias `smriti`, password `SmritiKey2026`) |
-| Tracked copy of the TWA manifest | `apps/elderly-app/android/twa-manifest.json` |
-| Built APK | `D:\smriti-twa\app-release-signed.apk` → copied to `apps/elderly-app/android/smriti-elderly-1.0.0.apk` |
-
-The APK is built for `host: smriti-elderly.vercel.app`, package `in.smriti.elderly`.
-**If your Vercel hostname differs**, rebuild (≈2 min, no downloads):
-
-```powershell
-cd D:\smriti-twa
-# edit twa-manifest.json → "host": "<your>.vercel.app"; keep iconUrl reachable
-#   (either the deployed https://<your>.vercel.app/icons/icon-512.png, or run
-#    `npx vite preview --port 4173` in apps/elderly-app and use http://localhost:4173/icons/...)
-$env:GRADLE_USER_HOME = "D:\.gradle"; $env:TEMP = "D:\Temp"; $env:TMP = "D:\Temp"
-$env:BUBBLEWRAP_KEYSTORE_PASSWORD = "SmritiKey2026"; $env:BUBBLEWRAP_KEY_PASSWORD = "SmritiKey2026"
-node D:\tools\bubblewrap\node_modules\@bubblewrap\cli\bin\bubblewrap.js update --skipVersionUpgrade
-node D:\tools\bubblewrap\node_modules\@bubblewrap\cli\bin\bubblewrap.js build --skipPwaValidation
-```
-
-Install on a phone (USB debugging on):
-
-```powershell
-D:\Android\Sdk\platform-tools\adb.exe install -r D:\smriti-twa\app-release-signed.apk
-```
-or copy the APK to the phone (WhatsApp/Drive/USB) and open it → allow "install unknown apps".
-
-### 6.2 Route B — PWABuilder (no local toolchain, needs the Vercel URL live)
-
-1. Open <https://www.pwabuilder.com> → paste `https://smriti-elderly.vercel.app` → **Start**.
-   The manifest already has everything PWABuilder scores: `id`, `name`, `short_name`,
-   `start_url`, `scope`, `display: standalone`, `orientation: portrait`, `background_color`,
-   `theme_color`, 192/512 `any` + `maskable` PNG icons, `description`, `categories`.
-2. **Package for stores → Android** → options:
-   - Package ID: `in.smriti.elderly`
-   - App name: `Smriti`, Launcher name: `Smriti`
-   - Version `1.0.0` / code `1`; Display: standalone; Fallback: Custom Tabs; Notifications: on
-   - Signing key: **Create new** (download and keep the zip — you need it for updates)
-3. **Download** → zip contains `Smriti.apk` (signed), `Smriti.aab`, `signing.keystore`,
-   `signing-key-info.txt`, and `assetlinks.json`.
-4. Install with `adb install -r Smriti.apk` or sideload.
-
-### 6.3 Digital Asset Links (removes the browser bar)
-
-`apps/elderly-app/public/.well-known/assetlinks.json` is **already filled in** for the
-Bubblewrap APK above (package `in.smriti.elderly`, keystore `D:\smriti-twa\smriti-elderly.keystore`):
-
-```
-F7:F7:15:2C:C4:FF:2B:D6:14:28:16:81:89:B6:84:6C:34:34:5C:44:86:A2:EF:FA:F6:91:44:FF:87:4A:18:70
-```
-
-Nothing to do for Route A except deploy the elderly app so the file is served. Verify with
-`https://smriti-elderly.vercel.app/.well-known/assetlinks.json`; the URL bar disappears on the
-next APK launch (Android verifies on first start). Validator:
-<https://developers.google.com/digital-asset-links/tools/generator>.
-
-If you instead ship a **PWABuilder** APK (Route B) — or re-sign with a different keystore —
-replace the fingerprint:
-
-- PWABuilder: copy it from the downloaded `assetlinks.json` / `signing-key-info.txt`.
-- Any keystore:
-  ```powershell
-  D:\jdk17\bin\keytool.exe -list -v -keystore <file>.keystore -alias <alias> -storepass <pw> | Select-String SHA256
-  ```
-  Multiple fingerprints may be listed in the `sha256_cert_fingerprints` array, so you can keep
-  both the Bubblewrap and PWABuilder keys valid at once.
+The installable manifest already has `id`, `name`, `short_name`, `start_url`, `scope`,
+`display: standalone`, portrait orientation, colours, and 192/512 `any` + `maskable` icons.
+`vercel.json` serves `sw.js` and `manifest.webmanifest` with `no-cache`. A Vercel redeploy
+updates the installed PWA on the next visit (service worker `autoUpdate`).
 
 ---
 
@@ -241,13 +171,13 @@ replace the fingerprint:
 - [ ] Caregiver dashboard: login `demo@smriti.local` / `SmritiJudge2026` → Overview shows the linked patient and 14 sessions in the chart.
 - [ ] Dashboard → Memories: the seeded "Family at the tea garden" photo renders (image URL is on the **Render** origin, not vercel.app).
 - [ ] Dashboard → Reminders: create a **daily** reminder for a few minutes from now.
-- [ ] Elderly PWA (phone/APK): login `9123456789` / PIN `2468` → Reminders shows the new one → **Mark done**.
+- [ ] Elderly PWA (phone, Add to Home Screen): login `9123456789` / PIN `2468` → Reminders shows the new one → **Mark done**.
 - [ ] Dashboard → Reminders: it shows *done* and the next occurrence rolled to **tomorrow**.
 - [ ] Elderly PWA: play one game (e.g. Memory Match) to the end.
 - [ ] Dashboard → Progress: the new session appears (accuracy/duration).
 - [ ] Elderly PWA: Settings → voice status matches Bhashini keys (Assamese active only if keys set on Render).
 - [ ] Airplane mode on the phone: elderly app still opens, cached photo and games work; sync catches up when back online.
-- [ ] Chrome on Android → ⋮ → "Install app" works (manifest + SW valid), or the APK launches full-screen.
+- [ ] Chrome on Android → ⋮ → **Add to Home screen** / **Install app** works (manifest + SW valid).
 
 ## 8. Troubleshooting
 
@@ -258,6 +188,5 @@ replace the fingerprint:
 | `JWT_SECRET_KEY must be at least 32 characters` on boot | `ENV=production` requires a strong secret; keep `generateValue: true` or set ≥32 random chars. |
 | Memories page shows broken images | `VITE_API_URL` must end in `/api/v1`; images resolve to `<API origin>/uploads/...`. |
 | Elderly app shows old UI after deploy | Service worker is `autoUpdate`; hard-refresh or reopen; `sw.js` is `no-cache` on Vercel. |
-| APK opens with an address bar | Asset links not verified — step 6.3. |
-| APK shows "site can't be reached" | The `host` baked into the APK isn't live yet; deploy the elderly PWA first (or rebuild with the right host). |
+| Install app is missing on Android | Open the live HTTPS elderly URL in Chrome (not an in-app browser); confirm `manifest.webmanifest` and `sw.js` return 200. |
 | Render free instance is slow to respond | Cold start; hit `/health` a minute before the demo. |
