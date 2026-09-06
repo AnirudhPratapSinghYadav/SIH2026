@@ -236,7 +236,7 @@ def test_seed_is_idempotent_and_credentials_survive_repeat(
 
 def test_demo_memory_source_is_a_decodable_jpeg() -> None:
     assert DEMO_MEMORY_SOURCE.suffix == ".jpg"
-    assert _assert_decodable_jpeg(DEMO_MEMORY_SOURCE.read_bytes()) == (720, 480)
+    assert _assert_decodable_jpeg(DEMO_MEMORY_SOURCE.read_bytes()) == (1200, 896)
 
 
 def test_memory_photo_seed_repairs_file_without_duplicates_or_collateral_changes(
@@ -273,7 +273,7 @@ def test_memory_photo_seed_repairs_file_without_duplicates_or_collateral_changes
     first = db_session.query(MemoryItem).filter(MemoryItem.user_id == user.id).one()
     assert first.media_url == media_url
     assert first.media_type == DEMO_MEMORY_MEDIA_TYPE
-    assert _assert_decodable_jpeg(destination.read_bytes()) == (720, 480)
+    assert _assert_decodable_jpeg(destination.read_bytes()) == (1200, 896)
 
     destination.write_bytes(b"\xff\xd8\xffcorrupt-again")
     _seed_memory_photo(db_session, user, caregiver)
@@ -281,7 +281,7 @@ def test_memory_photo_seed_repairs_file_without_duplicates_or_collateral_changes
     assert (
         db_session.query(MemoryItem).filter(MemoryItem.user_id == user.id).count() == 1
     )
-    assert _assert_decodable_jpeg(destination.read_bytes()) == (720, 480)
+    assert _assert_decodable_jpeg(destination.read_bytes()) == (1200, 896)
     assert unrelated.read_bytes() == b"leave-this-file-alone"
 
     static_app = FastAPI()
@@ -291,7 +291,7 @@ def test_memory_photo_seed_repairs_file_without_duplicates_or_collateral_changes
     assert response.status_code == 200
     assert response.headers["content-type"] == "image/jpeg"
     assert response.content
-    assert _assert_decodable_jpeg(response.content) == (720, 480)
+    assert _assert_decodable_jpeg(response.content) == (1200, 896)
 
 
 def test_memory_photo_seed_fails_loudly_for_missing_source(
