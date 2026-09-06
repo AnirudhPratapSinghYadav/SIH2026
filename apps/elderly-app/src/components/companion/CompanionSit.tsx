@@ -14,7 +14,7 @@ export function CompanionSit({ variant = "grandmother", speaking = false }: Comp
       <img
         src={src}
         alt=""
-        className="mx-auto h-52 w-auto max-w-[9rem] object-contain drop-shadow-[0_8px_12px_rgba(30,42,47,0.12)]"
+        className="mx-auto h-40 w-40 rounded-full object-cover border-4 border-warm-border shadow-card"
       />
     </div>
   );

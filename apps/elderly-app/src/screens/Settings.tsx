@@ -25,8 +25,10 @@ export function Settings() {
     <main>
       <Chrome backTo="/" />
       <h1 className="font-display text-h1">{tx("settings")}</h1>
-      <section className="mt-8">
-        <p className="mb-3 text-body">{tx("language")}</p>
+
+      {/* Language */}
+      <section className="mt-8 card-gentle px-5 py-5">
+        <p className="mb-3 text-body font-semibold">{tx("language")}</p>
         <div className="grid grid-cols-2 gap-tap">
           <LargeButton
             tone={language === "en" ? "primary" : "quiet"}
@@ -42,8 +44,10 @@ export function Settings() {
           </LargeButton>
         </div>
       </section>
-      <section className="mt-8">
-        <p className="mb-3 text-body">{tx("textSize")}</p>
+
+      {/* Text size with live preview */}
+      <section className="mt-6 card-gentle px-5 py-5">
+        <p className="mb-3 text-body font-semibold">{tx("textSize")}</p>
         <div className="grid grid-cols-2 gap-tap">
           <LargeButton
             tone={textSize === "comfortable" ? "secondary" : "quiet"}
@@ -58,11 +62,17 @@ export function Settings() {
             {tx("textSizeLarge")}
           </LargeButton>
         </div>
+        {/* Live preview */}
+        <div className="mt-4 rounded-2xl bg-olive-surface px-4 py-3">
+          <p className="text-body text-warm-muted">Preview: This text shows your current size</p>
+        </div>
       </section>
-      <section className="mt-8">
-        <p className="mb-3 text-body">{tx("voiceCompanion")}</p>
+
+      {/* Voice companion */}
+      <section className="mt-6 card-gentle px-5 py-5">
+        <p className="mb-3 text-body font-semibold">{tx("voiceCompanion")}</p>
         {!speechAvailable ? (
-          <p className="text-body text-mist-blue">{tx("voiceUnavailable")}</p>
+          <p className="text-body text-warm-muted">{tx("voiceUnavailable")}</p>
         ) : (
           <div className="grid grid-cols-2 gap-tap">
             <LargeButton
@@ -80,14 +90,16 @@ export function Settings() {
           </div>
         )}
         {speechAvailable && !listenAvailable ? (
-          <p className="mt-3 text-body text-mist-blue">{tx("micUnavailable")}</p>
+          <p className="mt-3 text-body text-warm-muted">{tx("micUnavailable")}</p>
         ) : null}
         {bhashiniAvailable ? (
-          <p className="mt-3 text-body text-tea-garden">{tx("bhashiniVoiceOn")}</p>
+          <p className="mt-3 text-body text-olive-primary">{tx("bhashiniVoiceOn")}</p>
         ) : null}
       </section>
-      <section className="mt-8">
-        <p className="mb-3 text-body">{tx("reminderAlerts")}</p>
+
+      {/* Reminder alerts */}
+      <section className="mt-6 card-gentle px-5 py-5">
+        <p className="mb-3 text-body font-semibold">{tx("reminderAlerts")}</p>
         <LargeButton
           tone={
             alertPermission === "default" || alertPermission === "granted" ? "secondary" : "quiet"
@@ -102,9 +114,11 @@ export function Settings() {
           {tx(reminderAlertLabelKey(alertPermission))}
         </LargeButton>
       </section>
+
+      {/* Sign out */}
       <section className="mt-10">
         {confirm ? (
-          <div className="space-y-4">
+          <div className="card-gentle space-y-4 px-5 py-5">
             <p className="text-body-lg">{tx("signOutConfirm")}</p>
             <LargeButton
               onClick={() => {

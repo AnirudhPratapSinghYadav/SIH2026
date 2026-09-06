@@ -41,13 +41,13 @@ function buildDemoRounds(
   count: number,
   tx: (key: MessageKey) => string,
 ): FaceRound[] {
-  const name = tx("faceDemoName");
   const alts: [string, string, string] = [tx("faceDemoAlt1"), tx("faceDemoAlt2"), tx("faceDemoAlt3")];
+  const demoUrls = [GAME_ASSETS.demoFace1, GAME_ASSETS.demoFace2, GAME_ASSETS.demoFace3];
   return Array.from({ length: Math.min(count, 3) }, (_, index) => ({
     id: `demo-${index}`,
-    url: GAME_ASSETS.grandmother,
-    name,
-    choices: [name, alts[index % 3], alts[(index + 1) % 3]].sort(() => Math.random() - 0.5),
+    url: demoUrls[index % 3],
+    name: alts[index % 3],
+    choices: [alts[0], alts[1], alts[2]].sort(() => Math.random() - 0.5),
   }));
 }
 

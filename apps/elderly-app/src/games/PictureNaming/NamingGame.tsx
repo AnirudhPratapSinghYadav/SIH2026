@@ -6,6 +6,7 @@ import { GameSprite } from "../../components/GameSprite";
 import { Instruction } from "../../components/game/Instruction";
 import { ProgressDots } from "../../components/game/ProgressDots";
 import { LargeButton } from "../../components/LargeButton";
+import { LoadingPulse } from "../../components/LoadingPulse";
 import { useI18n } from "../../context/LanguageContext";
 import type { MessageKey } from "../../i18n";
 import { GAME_ASSETS, NAMING_ICONS, spriteIndex } from "../../data/gameAssets";
@@ -33,7 +34,7 @@ export function NamingGame() {
       <main>
         <Chrome backTo="/games" />
         <div className="gamosa-line gamosa-draw mb-6" />
-        <p className="text-body-lg text-mist-blue">{tx("gettingReady")}</p>
+        <LoadingPulse message={tx("gettingReady")} />
       </main>
     );
   }
@@ -47,7 +48,7 @@ export function NamingGame() {
       <Instruction>{voiceNudge || nudge}</Instruction>
       <ProgressDots total={total} filled={index} />
       <div
-        className={`photo-plate mb-8 flex items-center justify-center transition-opacity duration-300 ${reveal ? "opacity-100" : "opacity-0"}`}
+        className={`mb-8 flex items-center justify-center rounded-3xl bg-white px-8 py-10 shadow-card transition-opacity duration-300 ${reveal ? "opacity-100" : "opacity-0"}`}
       >
         <GameSprite
           src={GAME_ASSETS.namingSheet}
@@ -84,7 +85,7 @@ export function NamingGame() {
           </LargeButton>
         ) : null}
         {language === "as" && voiceEnabled ? (
-          <p className="text-body text-mist-blue">{tx("voiceListenEnglishNote")}</p>
+          <p className="text-body text-warm-muted">{tx("voiceListenEnglishNote")}</p>
         ) : null}
       </div>
       <GameCompanion />

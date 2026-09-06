@@ -15,7 +15,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   }
   return (
     <div className="cloth-bg">
-      <div className="page-enter mx-auto min-h-screen max-w-md px-5 py-6">{children}</div>
+      <div className="page-enter mx-auto min-h-screen max-w-md px-6 py-8">{children}</div>
     </div>
   );
 }

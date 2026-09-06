@@ -29,9 +29,13 @@ export function PinPad({
         {digits.map((digit, index) => (
           <div
             key={`${index}-${digit}`}
-            className="flex min-h-[76px] items-center justify-center rounded-2xl border-[3px] border-mist-blue bg-white font-display text-h1"
+            className="flex min-h-[84px] items-center justify-center rounded-3xl border-[3px] border-warm-border bg-white font-display text-h1"
           >
-            {digit.trim() ? "•" : ""}
+            {digit.trim() ? (
+              <span className="text-olive-primary">•</span>
+            ) : (
+              ""
+            )}
           </div>
         ))}
       </div>
@@ -41,7 +45,7 @@ export function PinPad({
             <button
               key={key}
               type="button"
-              className="pressable surface min-h-tap text-button-label text-deep-hill"
+              className="pressable surface min-h-[64px] rounded-2xl text-button-label text-warm-charcoal"
               onClick={() => {
                 if (key === "clear") {
                   onChange("");

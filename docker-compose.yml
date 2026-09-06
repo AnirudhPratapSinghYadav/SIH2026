@@ -11,7 +11,7 @@ services:
     volumes:
       - smriti_pg_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U smriti -d smriti_dev"]
+      test: [ "CMD-SHELL", "pg_isready -U smriti -d smriti_dev" ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -30,6 +30,7 @@ services:
       - "8000:8000"
     volumes:
       - smriti_uploads:/app/uploads
+      - ./packages/content-packs:/app/packages/content-packs:ro
     depends_on:
       postgres:
         condition: service_healthy

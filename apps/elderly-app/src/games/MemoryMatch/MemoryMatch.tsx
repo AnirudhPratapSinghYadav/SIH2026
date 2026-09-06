@@ -13,6 +13,7 @@ import {
 import { LargeButton } from "../../components/LargeButton";
 import { useMemoryMatch } from "../../hooks/useMemoryMatch";
 import { useSpeakText } from "../../voice/CompanionVoice";
+import { LoadingPulse } from "../../components/LoadingPulse";
 
 export function MemoryMatch() {
   const { tx } = useI18n();
@@ -25,7 +26,7 @@ export function MemoryMatch() {
       <main>
         <Chrome backTo="/games" />
         <div className="gamosa-line gamosa-draw mb-6" />
-        <p className="text-body-lg text-mist-blue">{tx("gettingReady")}</p>
+        <LoadingPulse message={tx("gettingReady")} />
       </main>
     );
   }
@@ -34,7 +35,7 @@ export function MemoryMatch() {
     <main className="game-scene-memory">
       <Chrome backTo="/games" />
       <Instruction>{nudge}</Instruction>
-      <p className="mb-2 text-body text-mist-blue">
+      <p className="mb-2 text-caption text-warm-muted">
         {tx("adaptiveLevel")} {difficulty}
       </p>
       <ProgressDots total={pairCount} filled={matched.length} />
@@ -47,7 +48,7 @@ export function MemoryMatch() {
             <button
               key={card.uid}
               type="button"
-              className={`tile-flip pressable min-h-[132px] ${bloom ? "pair-bloom" : ""}`}
+              className={`tile-flip pressable min-h-[132px] ${bloom ? "pair-bloom glow-correct" : ""}`}
               aria-label={faceUp ? card.photoLabel ?? (card.motif ? tx(card.motif) : tx("memoryMatch")) : tx("memoryMatch")}
               onClick={() => onTap(card)}
             >
@@ -74,7 +75,7 @@ export function MemoryMatch() {
           );
         })}
       </div>
-      <div className="mt-4">
+      <div className="mt-5">
         <LargeButton tone="quiet" onClick={requestHint}>
           {tx("needHint")}
         </LargeButton>

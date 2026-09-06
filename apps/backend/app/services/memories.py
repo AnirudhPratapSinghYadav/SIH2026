@@ -16,8 +16,14 @@ from app.core.config import settings
 from app.core.errors import NotFoundError, ValidationError
 from app.models.memory_item import MemoryItem
 
-REPO_ROOT = Path(__file__).resolve().parents[4]
-CONTENT_PACKS = REPO_ROOT / "packages" / "content-packs"
+_current = Path(__file__).resolve()
+while _current.parent != _current:
+    if (_current / "packages" / "content-packs").exists():
+        CONTENT_PACKS = _current / "packages" / "content-packs"
+        break
+    _current = _current.parent
+else:
+    CONTENT_PACKS = Path("/app/packages/content-packs")
 ALLOWED_MEDIA = {"image/jpeg", "image/png", "image/webp", "image/gif"}
 ALLOWED_CATEGORIES = {"family", "cultural", "personal"}
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024

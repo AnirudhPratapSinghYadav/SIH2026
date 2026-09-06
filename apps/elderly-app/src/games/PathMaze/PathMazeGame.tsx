@@ -1,6 +1,7 @@
 import { Chrome } from "../../components/Chrome";
 import { GameCompanion } from "../../components/companion/GameCompanion";
 import { Instruction } from "../../components/game/Instruction";
+import { LoadingPulse } from "../../components/LoadingPulse";
 import { useI18n } from "../../context/LanguageContext";
 import { usePathMazeGame } from "../../hooks/usePathMazeGame";
 import { useSpeakOnMount, useSpeakText } from "../../voice/CompanionVoice";
@@ -15,7 +16,7 @@ export function PathMazeGame() {
     return (
       <main>
         <Chrome backTo="/games" />
-        <p className="text-body-lg text-mist-blue">{tx("gettingReady")}</p>
+        <LoadingPulse message={tx("gettingReady")} />
       </main>
     );
   }
@@ -38,7 +39,7 @@ export function PathMazeGame() {
               key={key}
               type="button"
               className={`pressable aspect-square rounded-xl text-button-label ${
-                onPath ? "bg-tea-garden text-rice-white" : isHint ? "ring-2 ring-marigold/60 table-tile" : "table-tile"
+                onPath ? "bg-olive-primary text-white glow-correct" : isHint ? "ring-2 ring-amber-gentle/60 table-tile" : "table-tile"
               }`}
               onClick={() => tap(row, col)}
               aria-label={isStart ? tx("pathStart") : isGoal ? tx("pathGoal") : tx("pathStep")}

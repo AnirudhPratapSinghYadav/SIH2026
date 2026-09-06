@@ -13,14 +13,19 @@ export function Login() {
 
   return (
     <main className="page-enter">
+      {/* Companion — now photorealistic avatar */}
       <div className="flex justify-center">
         <CompanionSit variant="grandfather" speaking={isSpeaking} />
       </div>
-      <p className="mt-2 text-center text-body-lg text-mist-blue">{tx("loginCompanion")}</p>
+      <p className="mt-3 text-center text-body text-warm-muted">{tx("loginCompanion")}</p>
+
       <p className="mt-6 font-display text-display">{tx("appName")}</p>
       <div className="gamosa-line gamosa-draw my-5" />
+
       <h1 className="font-display text-h1">{tx("loginTitle")}</h1>
-      <p className="mt-3 text-body-lg">{tx("loginHelp")}</p>
+      <p className="mt-3 text-body-lg text-warm-muted">{tx("loginHelp")}</p>
+
+      {/* Language selector */}
       <div className="mt-6 grid grid-cols-2 gap-tap">
         <LargeButton type="button" tone={language === "en" ? "primary" : "quiet"} onClick={() => setLanguage("en")}>
           {tx("english")}
@@ -29,11 +34,13 @@ export function Login() {
           {tx("assamese")}
         </LargeButton>
       </div>
+
+      {/* Login form */}
       <form className="mt-8 space-y-6" onSubmit={onSubmit}>
         <label className="block">
           <span className="text-body">{tx("phoneLabel")}</span>
           <input
-            className="mt-2 min-h-tap w-full rounded-2xl border-[3px] border-mist-blue bg-white px-4"
+            className="mt-2 min-h-tap-lg w-full rounded-3xl border-[3px] border-warm-border bg-white px-5 text-body focus:border-olive-primary focus:outline-none"
             inputMode="tel"
             autoComplete="tel"
             value={phone}
@@ -47,8 +54,8 @@ export function Login() {
           clearLabel={tx("pinClear")}
           backLabel={tx("pinErase")}
         />
-        {message ? <p className="text-body-lg text-tea-garden">{message}</p> : null}
-        {offline ? <p className="text-body text-mist-blue">{tx("offlineNote")}</p> : null}
+        {message ? <p className="text-body-lg text-olive-primary">{message}</p> : null}
+        {offline ? <p className="text-body text-warm-muted">{tx("offlineNote")}</p> : null}
         <LargeButton type="submit" disabled={busy}>
           {busy ? tx("gettingReady") : tx("signIn")}
         </LargeButton>

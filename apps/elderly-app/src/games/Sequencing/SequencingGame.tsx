@@ -3,6 +3,7 @@ import { GameCompanion } from "../../components/companion/GameCompanion";
 import { GameSprite } from "../../components/GameSprite";
 import { Instruction } from "../../components/game/Instruction";
 import { ProgressDots } from "../../components/game/ProgressDots";
+import { LoadingPulse } from "../../components/LoadingPulse";
 import { useI18n } from "../../context/LanguageContext";
 import {
   DAILY_STEPS,
@@ -23,7 +24,7 @@ export function SequencingGame() {
       <main>
         <Chrome backTo="/games" />
         <div className="gamosa-line gamosa-draw mb-6" />
-        <p className="text-body-lg text-mist-blue">{tx("gettingReady")}</p>
+        <LoadingPulse message={tx("gettingReady")} />
       </main>
     );
   }
@@ -42,12 +43,12 @@ export function SequencingGame() {
               key={step}
               type="button"
               disabled={done}
-              className={`pressable flex min-h-[80px] w-full items-center gap-4 rounded-2xl px-4 text-left text-button-label transition-colors duration-200 ${
+              className={`pressable flex min-h-[80px] w-full items-center gap-4 rounded-3xl px-5 text-left text-button-label transition-colors duration-200 ${
                 done
-                  ? "bg-tea-garden text-rice-white"
+                  ? "bg-olive-primary text-white glow-correct"
                   : celebrate && !done
-                    ? "table-tile text-deep-hill ring-2 ring-marigold/40"
-                    : "table-tile text-deep-hill"
+                    ? "table-tile text-warm-charcoal ring-2 ring-amber-gentle/40"
+                    : "table-tile text-warm-charcoal"
               }`}
               onClick={() => tap(step)}
             >

@@ -1,7 +1,10 @@
 export const GAME_ASSETS = {
   hillLandscape: "/assets/games/hill_landscape_bg.png",
-  grandmother: "/assets/games/character_grandmother.png",
-  grandfather: "/assets/games/character_grandfather.png",
+  grandmother: "/assets/games/dadu_v2.svg",
+  grandfather: "/assets/games/dadu_v2.svg",
+  demoFace1: "/assets/games/face_demo_1.jpg",
+  demoFace2: "/assets/games/face_demo_2.jpg",
+  demoFace3: "/assets/games/face_demo_3.jpg",
   bihuFestival: "/assets/games/reminiscence_bihu_festival.png",
   memorySheet: "/assets/games/memory_match_icon_sheet.png",
   attentionSheet: "/assets/games/attention_tap_targets.png",

@@ -61,9 +61,9 @@ DEMO_MEMORY_SOURCE = (
     / "public"
     / "assets"
     / "memories"
-    / "family-tea-garden.jpg"
+    / "assam_gathering.jpg"
 )
-DEMO_MEMORY_FILENAME = "demo-family.jpg"
+DEMO_MEMORY_FILENAME = "demo-assam-gathering.jpg"
 DEMO_MEMORY_MEDIA_TYPE = "image/jpeg"
 JPEG_MAGIC = b"\xff\xd8\xff"
 
