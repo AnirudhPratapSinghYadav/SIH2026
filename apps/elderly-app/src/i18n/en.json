@@ -1,7 +1,6 @@
 {
   "appName": "Smriti",
-  "splashWelcome": "A quiet path for your day",
-  "splashRegion": "Tea gardens of Assam",
+  "splashHook": "A calm companion for your day.",
   "splashSkip": "Open the path",
   "loginTitle": "Welcome home",
   "loginCompanion": "I will sit with you.",

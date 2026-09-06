@@ -25,7 +25,7 @@ We are **not** a diagnostic tool. Scores are personal baselines, not a dementia 
 
 | Piece | What it is | Local | Prod target |
 |---|---|---|---|
-| Elderly PWA | React 18 + Vite + Workbox + Dexie. Splash → PIN → home, 7 games, reminders, family + cultural memories, Assamese/English, companion voice | http://127.0.0.1:5173 | Vercel project, root `apps/elderly-app` |
+| Elderly PWA | React 18 + Vite + Workbox + Dexie. Splash (name + hook + Dadu, CSS wash, no hill photo) → PIN → home, 7 games, reminders, family + cultural memories, Assamese/English, companion voice | http://127.0.0.1:5173 | **Vercel** project, root `apps/elderly-app` (HTTPS + same-origin SW; not Render) |
 | Caregiver dashboard | React + Vite + Recharts. Login, overview, reminders (12-hour picker + daily/weekly), memories upload, progress charts, Story Mode `/story` | http://127.0.0.1:5174 | Vercel project, root `apps/caregiver-dashboard` |
 | API | FastAPI + Alembic + Postgres. JWT roles (elderly / caregiver), RBAC, reminders + ack roll-forward, memories + `/uploads`, `/sync/batch` + `/sync/status`, game sessions, Bhashini TTS proxy | http://127.0.0.1:8000 | Render Blueprint `render.yaml` |
 
@@ -51,7 +51,7 @@ React Native, geofencing, clinician portal, and decline-prediction ML are **not*
 | (d) Cultural / regional | **Partial** | Assamese copy, Bihu / gamosa / tea / NER cultural pack. Family photos are the personal layer |
 | (e) Reminders | **Done locally** | Caregiver creates (once / daily / weekly). Elderly sees + acks. In-page notifications if Settings permission granted. **Closed-app OS notifications are not guaranteed** |
 | (f) Caregiver dashboard | **Done locally** | Live API, charts, reminder picker, memory upload, `/story` |
-| (g) Offline | **Partial** | Dexie outbox + Workbox cache + pull-on-reconnect. No service-worker `sync` event handler |
+| (g) Offline | **Partial** | See §5. Games + reminder ack via Dexie outbox. Login / create reminder / photo upload need network. No SW `sync` handler |
 | (h) Elderly-friendly UI | **Mostly** | ~56px targets, max 4 choices, large-text setting, 360px shell. Maze grid is capped to the viewport |
 | RL / decline ML | **Not started** | Correctly deferred |
 | Geofencing / clinician portal | **Not started** | Post-MVP |
@@ -75,12 +75,25 @@ Auth is scoped: every Dexie read/write checks the active `userId`. Switching acc
 
 ---
 
-## 5. How offline works
+## 5. What works offline / what needs network
 
-- **First visit online** — service worker + Workbox precache (shell, game PNGs, cultural fallback photo).
-- **Airplane mode** — app still opens. Games write Dexie. Reminders show last pull. Family photos already cached stay visible (`CacheFirst` on `/uploads/`).
-- **Back online** — `useOfflineSync` flushes outbox, then incremental pull.
-- **Honest limit** — if the PWA tab is fully killed, reminder banners will not fire. There is no Web Push subscription.
+Checked against Dexie (`smriti_elderly`), outbox kinds `game_session` + `reminder_ack`, `runSyncCycle()` (push then pull; no-ops when `!navigator.onLine`), reminder ack paths, caregiver create/upload fetch, TTS/STT clients, and elderly unit tests (`gameSessionSave` offline queue, reminder ack isolation). This pass also hit a local API: `GET /health` 200, elderly demo login returned a JWT, `GET /voice/status` 200 (`bhashini_assamese_tts` true — keys present locally; Assamese audio was **not** listened to). **Not** a live airplane-mode phone demo.
+
+| Works without network (after a first online visit / login) | Needs network |
+|---|---|
+| Open the installed / cached PWA shell (Workbox precache: shell, game PNGs, cultural fallback photo) | **First elderly login** — `POST /auth/user/login`. A paired device can reuse a stored JWT if that fetch throws |
+| Play games. Finish or quit → Dexie `sessions` + outbox `game_session` (tested offline: no `fetch`) | Flush outbox — `POST /sync/batch` (or per-item `/game-sessions`, `/reminders/:id/acknowledge`) |
+| See last-pulled reminders. Tap **Done** → local `done` + outbox `reminder_ack` | **Create a reminder** — caregiver dashboard only, `POST /reminders` |
+| Cultural memories shipped in the content pack | **Upload a family photo** — caregiver `FormData` POST + files on the API `/uploads` host |
+| Family photos already in Dexie / Workbox `smriti-family-photos-v2` (`CacheFirst` on `/uploads/`) | Pull new reminders and photo metadata — `GET /sync/status?since=` |
+| English Web Speech TTS (local browser voices when the engine has them) | **Assamese TTS** — Bhashini proxy unless that exact clip is already in the Cache API (`tts.smriti.local/clip/…`) |
+| | **STT** (Home tap-to-speak) — Chrome `webkitSpeechRecognition`, `en-IN` only; typical cloud ASR needs Chrome + network |
+
+**Also needs network:** caregiver login, dashboard charts/progress, Story Mode is static but live stats are not.
+
+**Honest limits (do not claim):** no service-worker `sync` event handler; reminder banners need the PWA page (or its SW registration) alive; not a closed-app alarm clock; no Web Push subscription.
+
+**Back online:** `useOfflineSync` runs `runSyncCycle()` on `online`, focus, visibility, a 60s interval, and after login — flush outbox, then incremental pull. Failed outbox items back off 30s, 1m, 2m … cap 1h.
 
 ---
 

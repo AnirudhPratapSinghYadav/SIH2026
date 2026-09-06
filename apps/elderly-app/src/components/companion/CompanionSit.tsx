@@ -29,7 +29,7 @@ export function CompanionSit({
       <img
         src={src}
         alt=""
-        className={`mx-auto rounded-full border-2 border-warm-border bg-surface-2 object-cover object-top shadow-card ${sizeClass[size]}`}
+        className={`mx-auto max-w-full rounded-full border-2 border-warm-border bg-surface-2 object-cover object-top shadow-card ${sizeClass[size]}`}
         loading={calm ? "eager" : "lazy"}
         decoding="async"
         fetchPriority={calm ? "high" : "low"}

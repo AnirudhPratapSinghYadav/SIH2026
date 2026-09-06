@@ -14,16 +14,16 @@ export function Login() {
   return (
     <main>
       <section className="reality-card px-5 py-4">
-        <div className="relative flex items-center gap-4">
+        <div className="relative flex min-w-0 items-center gap-4">
           <CompanionSit variant="grandfather" speaking={isSpeaking} size="md" />
-          <div className="min-w-0">
-            <p className="font-display text-display leading-none">{tx("appName")}</p>
-            <p className="mt-1 text-body text-warm-muted">{tx("loginCompanion")}</p>
+          <div className="min-w-0 max-w-full">
+            <p className="truncate font-display text-display leading-none">{tx("appName")}</p>
+            <p className="mt-1 truncate text-body text-warm-muted">{tx("loginCompanion")}</p>
           </div>
         </div>
       </section>
 
-      <h1 className="mt-5 font-display text-h1">{tx("loginTitle")}</h1>
+      <h1 className="mt-5 max-w-full truncate font-display text-h1">{tx("loginTitle")}</h1>
       <p className="mt-1 text-body text-warm-muted">{tx("loginHelp")}</p>
 
       <div className="mt-4 grid grid-cols-2 gap-2" role="group" aria-label={tx("language")}>

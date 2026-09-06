@@ -259,17 +259,6 @@ img {
   opacity: 0.85;
 }
 
-.reality-art {
-  position: absolute;
-  right: -1rem;
-  top: -0.5rem;
-  width: 11rem;
-  opacity: 0.16;
-  pointer-events: none;
-  mask-image: linear-gradient(to left, #000 40%, transparent);
-  -webkit-mask-image: linear-gradient(to left, #000 40%, transparent);
-}
-
 /* ── Pressable ── tile press: scale 0.97, spring, 100 ms */
 .pressable {
   transition:

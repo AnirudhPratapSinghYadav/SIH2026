@@ -2,6 +2,19 @@
 
 Teammate product map (problem statement → what we built): [`JUDGE_AND_TEAM.md`](JUDGE_AND_TEAM.md).
 
+## Host the elderly app on Vercel? **Yes.**
+
+**Yes — put the elderly PWA on Vercel**, and the caregiver dashboard on a **second** Vercel project. Render is for **FastAPI + Postgres only**.
+
+Why:
+
+- The elderly app is a **static Vite PWA**. It needs **HTTPS** and the **same origin** for the service worker (`sw.js` + `manifest.webmanifest`). Vercel gives that out of the box.
+- A PWA service worker cannot reliably control a site if you mix origins or serve the SPA from a Python host that is also the API.
+- Render free web is the right place for **uvicorn + Alembic + Postgres + `/uploads`**, not for two Vite apps.
+- Two Vercel projects keep elderly (`apps/elderly-app`) and dashboard (`apps/caregiver-dashboard`) on separate HTTPS origins so CORS on Render is a simple two-item list.
+
+**Topology: two Vercel projects + one Render API.** Do not host the elderly app on Render.
+
 Target topology:
 
 | Piece | Host | Config file |
@@ -116,14 +129,13 @@ VITE_DEFAULT_LANGUAGE=as
 ```
 
 `vercel.json` adds the SPA rewrite plus PWA-specific headers: `sw.js` and
-`manifest.webmanifest` are `no-cache`, `Service-Worker-Allowed: /`, `.well-known/assetlinks.json`
-is served as JSON, hashed `/assets/*` are immutable.
+`manifest.webmanifest` are `no-cache`, `Service-Worker-Allowed: /`, hashed `/assets/*`
+are immutable. There is **no APK** and no Digital Asset Links / TWA file.
 
 Verify after deploy:
 ```
 https://smriti-elderly.vercel.app/manifest.webmanifest      (id "/", orientation portrait, maskable icons)
 https://smriti-elderly.vercel.app/sw.js                     (200, application/javascript)
-https://smriti-elderly.vercel.app/.well-known/assetlinks.json
 ```
 Chrome DevTools → Application → Manifest should show "Installable" with no errors.
 

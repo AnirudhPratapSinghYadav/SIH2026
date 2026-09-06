@@ -32,9 +32,9 @@ export function Home() {
         <div className="relative flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <CompanionSit speaking={isSpeaking} size="sm" />
-            <div className="min-w-0">
-              <p className="font-display text-h1 leading-tight">{tx(greet)}</p>
-              <p className="text-caption text-warm-muted">{tx("homeGreeting")}</p>
+            <div className="min-w-0 max-w-full">
+              <p className="truncate font-display text-h1 leading-tight">{tx(greet)}</p>
+              <p className="truncate text-caption text-warm-muted">{tx("homeGreeting")}</p>
               <SeasonChip className="relative mt-1" />
             </div>
           </div>
@@ -48,9 +48,9 @@ export function Home() {
         </div>
 
         <div className="relative mt-4 flex items-end justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-button-label text-warm-charcoal">{clock.day}</p>
-            <p className="text-body text-warm-muted">{clock.date}</p>
+          <div className="min-w-0 max-w-full">
+            <p className="truncate text-button-label text-warm-charcoal">{clock.day}</p>
+            <p className="truncate text-body text-warm-muted">{clock.date}</p>
           </div>
           <div className="flex shrink-0 items-center gap-2 text-warm-charcoal">
             <span className="text-olive-primary" aria-hidden="true">

@@ -1,5 +1,4 @@
 export const GAME_ASSETS = {
-  hillLandscape: "/assets/games/hill_landscape_bg.png",
   grandmother: "/assets/games/dadi_v2.png",
   grandfather: "/assets/games/dadu_v2.png",
   demoFace1: "/assets/games/face_demo_1.jpg",

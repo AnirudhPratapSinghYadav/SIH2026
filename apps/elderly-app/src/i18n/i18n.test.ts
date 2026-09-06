@@ -10,6 +10,11 @@ describe("i18n", () => {
     expect(t("as", "appName")).toBe("স্মৃতি");
   });
 
+  it("keeps a short splash hook in both languages", () => {
+    expect(t("en", "splashHook")).toBe("A calm companion for your day.");
+    expect(t("as", "splashHook")).toBe("আপোনাৰ দিনৰ বাবে এজন শান্ত সংগী।");
+  });
+
   it("uses natural Assamese game labels", () => {
     expect(t("as", "memoryMatch")).toBe("গামোচা যোৰ");
     expect(t("as", "attention")).toBe("চাহ পাত চিঙা");
