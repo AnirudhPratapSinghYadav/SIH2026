@@ -6,7 +6,7 @@ Cognitive gaming and memory assistance for elderly dementia/MCI patients in Assa
 
 **Built by Anirudh P.S Yadav** — teammates polish per [`docs/SMRITI_MASTER.md`](docs/SMRITI_MASTER.md) §11.
 
-[![CI](https://github.com/Rehan-2024/smriti-/actions/workflows/ci.yml/badge.svg)](https://github.com/Rehan-2024/smriti-/actions/workflows/ci.yml)
+[![CI](https://github.com/AnirudhPratapSinghYadav/SIH2026/actions/workflows/ci.yml/badge.svg?branch=sih-hackathon-ready)](https://github.com/AnirudhPratapSinghYadav/SIH2026/actions/workflows/ci.yml)
 
 ## Clone (full product on `main`)
 
