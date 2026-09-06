@@ -14,16 +14,22 @@ export function Login() {
   return (
     <main>
       <section className="reality-card px-5 py-4">
-        <div className="relative flex min-w-0 items-center gap-4">
+        <div className="relative flex min-w-0 flex-col items-center gap-3 text-center">
           <CompanionSit variant="grandfather" speaking={isSpeaking} size="md" />
-          <div className="min-w-0 max-w-full">
-            <p className="truncate font-display text-display leading-none">{tx("appName")}</p>
-            <p className="mt-1 truncate text-body text-warm-muted">{tx("loginCompanion")}</p>
+          <div className="min-w-0 w-full max-w-full">
+            <p className="whitespace-normal font-display text-display leading-tight [overflow-wrap:anywhere]">
+              {tx("appName")}
+            </p>
+            <p className="mt-2 whitespace-normal text-body leading-snug text-warm-muted [overflow-wrap:anywhere]">
+              {tx("loginCompanion")}
+            </p>
           </div>
         </div>
       </section>
 
-      <h1 className="mt-5 max-w-full truncate font-display text-h1">{tx("loginTitle")}</h1>
+      <h1 className="mt-5 max-w-full whitespace-normal font-display text-h1 leading-tight [overflow-wrap:anywhere]">
+        {tx("loginTitle")}
+      </h1>
       <p className="mt-1 text-body text-warm-muted">{tx("loginHelp")}</p>
 
       <div className="mt-4 grid grid-cols-2 gap-2" role="group" aria-label={tx("language")}>

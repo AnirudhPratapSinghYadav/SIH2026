@@ -30,12 +30,16 @@ export function Home() {
       {/* Reality orientation card: greeting · weekday · date · time · next reminder */}
       <section className="reality-card px-5 pb-5 pt-4" aria-live="polite">
         <div className="relative flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 flex-1 items-start gap-3">
             <CompanionSit speaking={isSpeaking} size="sm" />
-            <div className="min-w-0 max-w-full">
-              <p className="truncate font-display text-h1 leading-tight">{tx(greet)}</p>
-              <p className="truncate text-caption text-warm-muted">{tx("homeGreeting")}</p>
-              <SeasonChip className="relative mt-1" />
+            <div className="min-w-0 flex-1">
+              <p className="whitespace-normal font-display text-h1 leading-tight [overflow-wrap:anywhere]">
+                {tx(greet)}
+              </p>
+              <p className="mt-1 whitespace-normal text-caption leading-snug text-warm-muted [overflow-wrap:anywhere]">
+                {tx("homeGreeting")}
+              </p>
+              <SeasonChip className="relative mt-2" />
             </div>
           </div>
           <Link
@@ -47,10 +51,14 @@ export function Home() {
           </Link>
         </div>
 
-        <div className="relative mt-4 flex items-end justify-between gap-3">
-          <div className="min-w-0 max-w-full">
-            <p className="truncate text-button-label text-warm-charcoal">{clock.day}</p>
-            <p className="truncate text-body text-warm-muted">{clock.date}</p>
+        <div className="relative mt-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-3">
+          <div className="min-w-0">
+            <p className="whitespace-normal text-button-label leading-snug text-warm-charcoal [overflow-wrap:anywhere]">
+              {clock.day}
+            </p>
+            <p className="mt-0.5 whitespace-normal text-body leading-snug text-warm-muted [overflow-wrap:anywhere]">
+              {clock.date}
+            </p>
           </div>
           <div className="flex shrink-0 items-center gap-2 text-warm-charcoal">
             <span className="text-olive-primary" aria-hidden="true">

@@ -145,17 +145,6 @@ img {
   z-index: 1;
 }
 
-.splash-garden {
-  position: absolute;
-  inset: auto 0 0 0;
-  height: 36%;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse 78% 80% at 18% 120%, rgba(36, 82, 52, 0.42), transparent 68%),
-    radial-gradient(ellipse 70% 90% at 78% 130%, rgba(47, 107, 65, 0.34), transparent 66%),
-    linear-gradient(180deg, transparent 0%, rgba(43, 38, 32, 0.08) 100%);
-}
-
 .page-shell {
   width: 100%;
   max-width: 28rem;
