@@ -26,6 +26,7 @@ describe("useCaregiverLiveRefresh mechanics", () => {
     storage.setItem(ACCESS_KEY, "valid-caregiver-token");
     vi.stubGlobal("window", {
       sessionStorage: storage,
+      localStorage: storage,
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
       setInterval: vi.fn(() => 123),

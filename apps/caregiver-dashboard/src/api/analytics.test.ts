@@ -80,7 +80,7 @@ describe("caregiver analytics authentication", () => {
     storage = memoryStorage();
     storage.setItem(ACCESS_KEY, "expired-caregiver-token");
     fetchMock = vi.fn();
-    vi.stubGlobal("window", { sessionStorage: storage });
+    vi.stubGlobal("window", { sessionStorage: storage, localStorage: storage });
     vi.stubGlobal("navigator", { onLine: true });
     vi.stubGlobal("fetch", fetchMock);
   });
