@@ -1,44 +1,43 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { CompanionWalk } from "../components/companion/CompanionWalk";
-import { HillScene } from "../components/HillScene";
+import { CompanionSit } from "../components/companion/CompanionSit";
 import { LargeButton } from "../components/LargeButton";
 import { useI18n } from "../context/LanguageContext";
-import { useCompanionVoice, useSpeakOnMount } from "../voice/CompanionVoice";
-
+import { markSplashComplete } from "../lib/splashGate";
 import { readPairedFlag } from "../lib/authStorage";
+import { useSpeakOncePerSession } from "../voice/CompanionVoice";
 
 function goNext(navigate: ReturnType<typeof useNavigate>) {
-  window.sessionStorage.setItem("smriti.splash", "1");
+  markSplashComplete();
   navigate(readPairedFlag() ? "/" : "/login", { replace: true });
 }
 
 export function Splash() {
   const navigate = useNavigate();
   const { tx } = useI18n();
-  const { isSpeaking } = useCompanionVoice();
-  useSpeakOnMount("splashWelcome", 900);
+  useSpeakOncePerSession("splash", tx("splashHook"), 400);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => goNext(navigate), 4200);
+    const timer = window.setTimeout(() => goNext(navigate), 2400);
     return () => window.clearTimeout(timer);
   }, [navigate]);
 
   return (
-    <main className="relative mx-auto flex min-h-screen max-w-md flex-col justify-between overflow-hidden px-6 pb-10 pt-12">
-      <HillScene className="splash-sky hill-drift" sun />
-      <div className="splash-mist" aria-hidden="true" />
-      <div className="companion-track splash-path">
-        <CompanionWalk moving speaking={isSpeaking} />
+    <main className="splash-screen relative mx-auto flex min-h-screen max-w-md flex-col justify-between overflow-hidden px-6 pb-10 pt-16">
+      <div className="splash-garden" aria-hidden="true" />
+      <div className="relative flex min-w-0 flex-1 flex-col items-center justify-center">
+        <div className="flex min-w-0 items-end justify-center gap-4">
+          <CompanionSit variant="grandfather" size="md" calm />
+          <CompanionSit variant="grandmother" size="md" calm />
+        </div>
+        <h1 className="mt-8 max-w-full truncate text-center font-display text-display">{tx("appName")}</h1>
+        <div className="gamosa-line mx-auto mt-4 w-28" />
+        <p className="mx-auto mt-5 max-w-full px-2 text-center text-body-lg leading-snug [overflow-wrap:anywhere]">
+          {tx("splashHook")}
+        </p>
       </div>
-      <div className="relative z-10">
-        <p className="text-body text-mist-blue">{tx("splashRegion")}</p>
-        <h1 className="font-display text-display">{tx("appName")}</h1>
-        <p className="mt-3 max-w-[18ch] text-body-lg">{tx("splashWelcome")}</p>
-      </div>
-      <div className="relative z-10">
-        <div className="gamosa-line gamosa-draw mb-6 w-full" />
+      <div className="relative">
         <LargeButton onClick={() => goNext(navigate)}>{tx("splashSkip")}</LargeButton>
       </div>
     </main>

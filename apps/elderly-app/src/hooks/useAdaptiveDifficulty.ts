@@ -6,10 +6,12 @@ import {
   DEFAULT_DIFFICULTY,
   attentionDelayMs,
   attentionRounds,
+  attentionSlotCount,
+  difficultyFromHistory,
   memoryMismatchMs,
   memoryPairCount,
+  namingChoiceCount,
   namingItemCount,
-  nextDifficulty,
   sequencingStepCount,
 } from "../lib/adaptive";
 
@@ -19,19 +21,35 @@ export type AdaptiveProfile = {
   mismatchMs: number;
   flowerDelayMs: () => number;
   rounds: number;
+  slots: number;
   stepCount: number;
   namingCount: number;
+  namingChoices: number;
   ready: boolean;
 };
+
+/** Reads the next difficulty for a game from local session history (seeded from the last level played). */
+export async function loadDifficultyFor(gameType: string): Promise<number> {
+  const rows = await recentSessionsForGame(gameType);
+  return difficultyFromHistory(
+    rows.map((row) => ({
+      difficulty: row.difficulty,
+      accuracy: row.accuracy,
+      completedOrQuit: row.completedOrQuit,
+    })),
+  );
+}
 
 export function useAdaptiveDifficulty(gameType: string): AdaptiveProfile {
   const [difficulty, setDifficulty] = useState(DEFAULT_DIFFICULTY);
   const [ready, setReady] = useState(false);
 
   const reload = useCallback(async () => {
-    const rows = await recentSessionsForGame(gameType);
-    const accuracies = rows.map((row) => row.accuracy);
-    setDifficulty(nextDifficulty(DEFAULT_DIFFICULTY, accuracies));
+    try {
+      setDifficulty(await loadDifficultyFor(gameType));
+    } catch {
+      setDifficulty(DEFAULT_DIFFICULTY);
+    }
     setReady(true);
   }, [gameType]);
 
@@ -64,8 +82,10 @@ export function useAdaptiveDifficulty(gameType: string): AdaptiveProfile {
     mismatchMs: memoryMismatchMs(difficulty),
     flowerDelayMs: () => attentionDelayMs(difficulty),
     rounds: attentionRounds(difficulty),
+    slots: attentionSlotCount(difficulty),
     stepCount: sequencingStepCount(difficulty),
     namingCount: namingItemCount(difficulty),
+    namingChoices: namingChoiceCount(difficulty),
     ready,
   };
 }

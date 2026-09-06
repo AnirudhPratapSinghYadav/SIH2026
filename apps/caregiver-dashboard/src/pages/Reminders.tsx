@@ -1,35 +1,46 @@
 import { useEffect, useState } from "react";
 
 import { PATIENT_CHANGE_EVENT } from "../api/patients";
-import { loadReminders, updateReminder, deactivateReminder, createReminder } from "../api/reminders";
-import { LiveSyncBadge } from "../components/LiveSyncBadge";
-import { Notice } from "../components/Notice";
+import {
+  createReminder,
+  deactivateReminder,
+  loadReminders,
+  updateReminder,
+} from "../api/reminders";
+import { CaregiverDataError } from "../components/CaregiverDataError";
 import { PageHeader } from "../components/PageHeader";
+import { ReminderWhenPicker } from "../components/ReminderWhenPicker";
 import { Skeleton } from "../components/Skeleton";
-import { type ReminderRow } from "../data/demo";
-
-function toLocalInput(iso?: string): string {
-  if (!iso) {
-    return "";
-  }
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
-    return "";
-  }
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
+import { StatTile } from "../components/StatTile";
+import {
+  getReminderStatusLabel,
+  normalizeRecurrence,
+  recurrenceLabel,
+  type RecurrenceRule,
+} from "../lib/reminderStatus";
+import {
+  isPastLocalInput,
+  isoToLocalInput,
+  localInputToIso,
+} from "../lib/reminderWhen";
 
 function isToday(iso?: string): boolean {
   if (!iso) {
     return false;
   }
-  const d = new Date(iso);
+
+  const date = new Date(iso);
+
+  if (Number.isNaN(date.getTime())) {
+    return false;
+  }
+
   const today = new Date();
+
   return (
-    d.getDate() === today.getDate() &&
-    d.getMonth() === today.getMonth() &&
-    d.getFullYear() === today.getFullYear()
+    date.getFullYear() === today.getFullYear() &&
+    date.getMonth() === today.getMonth() &&
+    date.getDate() === today.getDate()
   );
 }
 
@@ -37,87 +48,149 @@ function isPast(iso?: string): boolean {
   if (!iso) {
     return false;
   }
-  return new Date(iso) < new Date();
+
+  const date = new Date(iso);
+
+  return !Number.isNaN(date.getTime()) && date.getTime() < Date.now();
 }
 
 export function Reminders() {
-  const [bundle, setBundle] = useState<Awaited<ReturnType<typeof loadReminders>> | null>(null);
-  const [lastSync, setLastSync] = useState<number | null>(null);
+  const [bundle, setBundle] = useState<
+    Awaited<ReturnType<typeof loadReminders>> | null
+  >(null);
+
   const [title, setTitle] = useState("");
   const [when, setWhen] = useState("");
-  const [recurrence, setRecurrence] = useState("once");
+  const [recurrence, setRecurrence] = useState<RecurrenceRule>("once");
   const [busy, setBusy] = useState(false);
+
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editWhen, setEditWhen] = useState("");
-  const [editRecurrence, setEditRecurrence] = useState("once");
+  const [editOriginalWhen, setEditOriginalWhen] = useState("");
+  const [editRecurrence, setEditRecurrence] = useState<RecurrenceRule>("once");
+
+  const createWhenIso = localInputToIso(when);
+  const createBlocked =
+    !title.trim() || !createWhenIso || isPastLocalInput(when);
+  const editWhenIso = localInputToIso(editWhen);
+  // Only a *changed* time must be in the future; renaming a past reminder is fine.
+  const editBlocked =
+    !editTitle.trim() ||
+    !editWhenIso ||
+    (editWhen !== editOriginalWhen && isPastLocalInput(editWhen));
+
+  const [actionMessage, setActionMessage] = useState("");
 
   async function refresh() {
     setBundle(await loadReminders());
-    setLastSync(Date.now());
   }
 
   useEffect(() => {
     void refresh();
+
     const onPatientChange = () => void refresh();
+
     window.addEventListener(PATIENT_CHANGE_EVENT, onPatientChange);
-    const interval = window.setInterval(() => void refresh(), 30_000);
-    const onVisible = () => {
-      if (document.visibilityState === "visible") {
-        void refresh();
-      }
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
+
+    return () =>
       window.removeEventListener(PATIENT_CHANGE_EVENT, onPatientChange);
-      window.clearInterval(interval);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
   }, []);
 
   async function onCreate(event: React.FormEvent) {
     event.preventDefault();
-    if (!title.trim() || !when) {
+
+    if (createBlocked || !createWhenIso || bundle?.source !== "live") {
       return;
     }
+
     setBusy(true);
-    const ok = await createReminder({
+
+    const result = await createReminder({
+      userId: bundle.patientId,
       titleEn: title.trim(),
       type: "custom",
-      scheduledTime: new Date(when).toISOString(),
-      recurrenceRule: recurrence,
+      scheduledTime: createWhenIso,
+      recurrence,
     });
+
     setBusy(false);
-    if (ok) {
+
+    if (result.ok) {
+      setActionMessage("");
       setTitle("");
       setWhen("");
       setRecurrence("once");
       await refresh();
+    } else {
+      setActionMessage(result.error.message);
+
+      if (result.error.kind === "authentication") {
+        await refresh();
+      }
     }
   }
 
-  function startEdit(row: { id: string; title: string; scheduledTime?: string; recurrenceRule?: string | null }) {
+  function startEdit(row: {
+    id: string;
+    title: string;
+    scheduledTime?: string;
+    recurrenceRule?: string | null;
+  }) {
     setEditingId(row.id);
     setEditTitle(row.title);
-    setEditWhen(toLocalInput(row.scheduledTime));
-    setEditRecurrence(row.recurrenceRule || "once");
+    const local = isoToLocalInput(row.scheduledTime);
+    setEditWhen(local);
+    setEditOriginalWhen(local);
+    setEditRecurrence(normalizeRecurrence(row.recurrenceRule));
   }
 
   async function saveEdit(reminderId: string) {
-    if (!editTitle.trim() || !editWhen) {
+    if (editBlocked || !editWhenIso) {
       return;
     }
+
     setBusy(true);
-    const ok = await updateReminder({
+
+    const result = await updateReminder({
       reminderId,
       titleEn: editTitle.trim(),
-      scheduledTime: new Date(editWhen).toISOString(),
+      // Sending an unchanged time would re-arm the reminder server-side.
+      scheduledTime: editWhen !== editOriginalWhen ? editWhenIso : undefined,
       recurrenceRule: editRecurrence,
     });
+
     setBusy(false);
-    if (ok) {
+
+    if (result.ok) {
+      setActionMessage("");
       setEditingId(null);
       await refresh();
+    } else {
+      setActionMessage(result.error.message);
+
+      if (result.error.kind === "authentication") {
+        await refresh();
+      }
+    }
+  }
+
+  async function deactivate(reminderId: string) {
+    setBusy(true);
+
+    const result = await deactivateReminder(reminderId);
+
+    setBusy(false);
+
+    if (result.ok) {
+      setActionMessage("");
+      await refresh();
+    } else {
+      setActionMessage(result.error.message);
+
+      if (result.error.kind === "authentication") {
+        await refresh();
+      }
     }
   }
 
@@ -130,64 +203,89 @@ export function Reminders() {
     );
   }
 
-  const missed = bundle.rows.filter((row) => row.missed);
-  const active = bundle.rows.filter((row) => !row.missed && row.active !== false);
-  const today = active.filter((row) => isToday(row.scheduledTime));
-  const upcoming = active.filter((row) => !isToday(row.scheduledTime) && !isPast(row.scheduledTime));
+  if (bundle.source === "error") {
+    return (
+      <>
+        <PageHeader
+          title="Reminders"
+          hint="Create and edit happens here. The elderly app only marks done."
+        />
+        <CaregiverDataError error={bundle.error} />
+      </>
+    );
+  }
+
+  const missed = bundle.rows.filter(
+    (row) => row.missed && !row.acknowledged,
+  );
+
   const completed = bundle.rows.filter((row) => {
-    if (row.missed) {
+    if (row.missed && !row.acknowledged) {
       return false;
     }
-    return (row.active && isPast(row.scheduledTime)) || row.active === false;
+
+    return (
+      row.acknowledged ||
+      row.active === false ||
+      (!row.missed && row.active && isPast(row.scheduledTime))
+    );
   });
 
-  const renderRow = (row: ReminderRow) => {
+  const active = bundle.rows.filter(
+    (row) =>
+      !row.missed &&
+      !row.acknowledged &&
+      row.active !== false,
+  );
+
+  const today = bundle.rows.filter(
+    (row) =>
+      (!row.missed || row.acknowledged) &&
+      isToday(row.scheduledTime),
+  );
+
+  const upcoming = active.filter(
+    (row) => !isToday(row.scheduledTime) && !isPast(row.scheduledTime),
+  );
+
+  const renderRow = (row: (typeof bundle.rows)[number]) => {
     if (editingId === row.id) {
       return (
-        <article key={row.id} className="space-y-4 rounded-xl border border-mist-blue/20 bg-white p-5 shadow-sm">
-          <div className="grid gap-4 sm:grid-cols-3">
-            <label className="block text-sm font-medium text-deep-hill">
-              Title
-              <input
-                className="mt-1.5 w-full rounded-lg border border-mist-blue/30 px-3 py-2 focus:border-tea-garden focus:outline-none focus:ring-1 focus:ring-tea-garden"
-                value={editTitle}
-                onChange={(event) => setEditTitle(event.target.value)}
-              />
-            </label>
-            <label className="block text-sm font-medium text-deep-hill">
-              When
-              <input
-                type="datetime-local"
-                className="mt-1.5 w-full rounded-lg border border-mist-blue/30 px-3 py-2 focus:border-tea-garden focus:outline-none focus:ring-1 focus:ring-tea-garden"
-                value={editWhen}
-                onChange={(event) => setEditWhen(event.target.value)}
-              />
-            </label>
-            <label className="block text-sm font-medium text-deep-hill">
-              Repeat
-              <select
-                className="mt-1.5 w-full rounded-lg border border-mist-blue/30 px-3 py-2 focus:border-tea-garden focus:outline-none focus:ring-1 focus:ring-tea-garden"
-                value={editRecurrence}
-                onChange={(event) => setEditRecurrence(event.target.value)}
-              >
-                <option value="once">Once</option>
-                <option value="daily">Daily</option>
-                <option value="weekly">Weekly</option>
-              </select>
-            </label>
-          </div>
-          <div className="flex justify-end gap-3 border-t border-mist-blue/10 pt-2">
+        <article
+          key={row.id}
+          className="space-y-4 rounded-2xl border border-sand bg-white p-5 shadow-xs"
+        >
+          <label className="block text-sm font-medium text-deep-hill">
+            Title
+            <input
+              className="mt-1.5 w-full rounded-xl border border-sand bg-sand/20 px-3.5 py-2.5 focus:border-tea-garden focus:bg-white focus:outline-none focus:ring-1 focus:ring-tea-garden"
+              value={editTitle}
+              onChange={(event) => setEditTitle(event.target.value)}
+            />
+          </label>
+
+          <ReminderWhenPicker
+            idPrefix={`edit-${row.id}`}
+            when={editWhen}
+            onWhenChange={setEditWhen}
+            recurrence={editRecurrence}
+            onRecurrenceChange={setEditRecurrence}
+            disabled={busy}
+          />
+
+          <div className="flex justify-end gap-3 border-t border-sand pt-3">
             <button
               type="button"
-              className="rounded-lg px-4 py-2 text-sm font-medium text-mist-blue transition-colors hover:text-deep-hill"
+              className="rounded-xl px-4 py-2 text-sm font-medium text-mist-blue hover:text-deep-hill"
               onClick={() => setEditingId(null)}
             >
               Cancel
             </button>
+
             <button
               type="button"
-              disabled={busy || !editTitle.trim() || !editWhen}
-              className="rounded-lg bg-tea-garden px-4 py-2 text-sm font-medium text-rice-white transition-opacity disabled:opacity-50"
+              disabled={busy || editBlocked}
+              className="rounded-xl bg-tea-garden px-4 py-2 text-sm font-medium text-rice-white disabled:opacity-50"
               onClick={() => void saveEdit(row.id)}
             >
               {busy ? "Saving..." : "Save Changes"}
@@ -200,21 +298,49 @@ export function Reminders() {
     return (
       <article
         key={row.id}
-        className="group flex flex-col justify-between gap-4 rounded-xl border border-mist-blue/10 bg-white p-5 shadow-sm sm:flex-row sm:items-center"
+        className={`group flex flex-col justify-between gap-4 rounded-2xl border p-5 shadow-xs transition-all sm:flex-row sm:items-center ${row.acknowledged
+            ? "border-tea-garden/30 bg-tea-garden/5"
+            : "border-sand bg-white"
+          }`}
       >
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <p className="font-semibold text-deep-hill">{row.title}</p>
-            {row.recurrenceRule && row.recurrenceRule !== "once" ? (
-              <span className="rounded-full bg-mist-blue/10 px-2 py-0.5 text-xs capitalize text-mist-blue">
-                {row.recurrenceRule}
+
+            {normalizeRecurrence(row.recurrenceRule) !== "once" ? (
+              <span
+                className="inline-flex items-center rounded-full border border-sand bg-sand/40 px-2 py-0.5 text-xs font-medium text-mist-blue"
+                title="Rolls forward automatically when marked done"
+              >
+                ↻ {recurrenceLabel(row.recurrenceRule)}
+              </span>
+            ) : null}
+
+            {row.acknowledged ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-tea-garden/15 px-2.5 py-0.5 text-xs font-semibold text-tea-garden">
+                ✓ Done
+                {row.acknowledgedTime
+                  ? ` at ${row.acknowledgedTime}`
+                  : ""}
               </span>
             ) : null}
           </div>
-          <p className="mt-0.5 text-sm text-mist-blue">{row.time}</p>
+
+          <p className="mt-1 text-sm text-mist-blue">
+            {row.acknowledged && row.acknowledgedTime
+              ? `Scheduled for ${row.time} · Marked done by elder at ${row.acknowledgedTime}`
+              : row.time}
+          </p>
+
+          {row.status === "missed" ? (
+            <p className="mt-1 text-xs font-medium text-gamosa-red">
+              {getReminderStatusLabel(row)}
+            </p>
+          ) : null}
         </div>
+
         {bundle.source === "live" ? (
-          <div className="flex gap-4 transition-opacity sm:opacity-0 group-hover:opacity-100">
+          <div className="flex gap-4 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100">
             <button
               type="button"
               className="text-sm font-medium text-tea-garden hover:underline"
@@ -222,11 +348,12 @@ export function Reminders() {
             >
               Edit
             </button>
+
             <button
               type="button"
               disabled={busy}
               className="text-sm font-medium text-gamosa-red hover:underline disabled:opacity-50"
-              onClick={() => void deactivateReminder(row.id).then(refresh)}
+              onClick={() => void deactivate(row.id)}
             >
               Deactivate
             </button>
@@ -239,118 +366,172 @@ export function Reminders() {
   return (
     <>
       <PageHeader
-        title="Routine Manager"
-        hint="Create and edit routine items. The elderly app only marks done."
+        title="Reminders"
+        hint="Create and edit happens here. The elderly app only marks done."
       />
 
-      <LiveSyncBadge
-        isLive={bundle.source === "live"}
-        lastSync={lastSync}
-        onRefresh={() => void refresh()}
-      />
-
-      {bundle.source === "demo" ? (
-        <div className="mb-5">
-          <Notice>{bundle.label}</Notice>
+      <section className="mb-8">
+        <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-4">
+          <StatTile
+            label="Today"
+            value={String(today.length)}
+            hint="Reminders for today"
+          />
+          <StatTile
+            label="Completed"
+            value={String(completed.length)}
+            hint="Past and done"
+          />
+          <StatTile
+            label="Missed"
+            value={String(missed.length)}
+            hint="Need attention"
+          />
+          <StatTile
+            label="Upcoming"
+            value={String(upcoming.length)}
+            hint="Scheduled next"
+          />
         </div>
-      ) : null}
+      </section>
 
       <form
         onSubmit={onCreate}
-        className="mb-8 space-y-4 rounded-xl border border-mist-blue/10 bg-white p-5 shadow-sm"
+        className="mb-8 space-y-4 rounded-2xl border border-sand bg-white p-6 shadow-xs"
       >
-        <h2 className="font-semibold text-deep-hill">Add New Reminder</h2>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <label className="block text-sm font-medium text-deep-hill">
-            Title
-            <input
-              className="mt-1.5 w-full rounded-lg border border-mist-blue/30 px-3 py-2 transition-colors focus:border-tea-garden focus:outline-none focus:ring-1 focus:ring-tea-garden"
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder="Evening medicine"
-            />
-          </label>
-          <label className="block text-sm font-medium text-deep-hill">
-            When
-            <input
-              type="datetime-local"
-              className="mt-1.5 w-full rounded-lg border border-mist-blue/30 px-3 py-2 transition-colors focus:border-tea-garden focus:outline-none focus:ring-1 focus:ring-tea-garden"
-              value={when}
-              onChange={(event) => setWhen(event.target.value)}
-            />
-          </label>
-          <label className="block text-sm font-medium text-deep-hill">
-            Repeat
-            <select
-              className="mt-1.5 w-full rounded-lg border border-mist-blue/30 px-3 py-2 transition-colors focus:border-tea-garden focus:outline-none focus:ring-1 focus:ring-tea-garden"
-              value={recurrence}
-              onChange={(event) => setRecurrence(event.target.value)}
-            >
-              <option value="once">Once</option>
-              <option value="daily">Daily</option>
-              <option value="weekly">Weekly</option>
-            </select>
-          </label>
-        </div>
+        <h2 className="font-serif text-xl font-medium tracking-tight text-deep-hill">
+          Add New Reminder
+        </h2>
+
+        <label className="block text-sm font-medium text-deep-hill">
+          Title
+          <input
+            className="mt-1.5 w-full rounded-xl border border-sand bg-sand/20 px-3.5 py-2.5 focus:border-tea-garden focus:bg-white focus:outline-none focus:ring-1 focus:ring-tea-garden"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder="Evening medicine"
+          />
+        </label>
+
+        <ReminderWhenPicker
+          idPrefix="create"
+          when={when}
+          onWhenChange={setWhen}
+          recurrence={recurrence}
+          onRecurrenceChange={setRecurrence}
+          disabled={busy || bundle.source !== "live"}
+        />
+
+        {actionMessage ? (
+          <p className="text-sm text-gamosa-red">{actionMessage}</p>
+        ) : null}
+
         <div className="flex justify-end">
           <button
             type="submit"
-            disabled={busy || !title.trim() || !when}
-            className="rounded-lg bg-gamosa-red px-5 py-2.5 font-medium text-rice-white transition-opacity disabled:opacity-50"
+            disabled={busy || createBlocked}
+            className="rounded-xl bg-gamosa-red px-5 py-2.5 text-sm font-medium text-rice-white shadow-xs transition-opacity hover:opacity-90 disabled:opacity-50"
           >
             {busy ? "Saving..." : "Add Reminder"}
           </button>
         </div>
       </form>
 
-      {missed.length > 0 ? (
-        <div className="mb-8">
-          <h3 className="mb-3 font-semibold text-gamosa-red">Missed</h3>
+      <div className="mb-8">
+        <h3 className="mb-3 font-serif text-lg font-medium text-gamosa-red">
+          Missed
+        </h3>
+
+        {missed.length > 0 ? (
           <div className="space-y-3">
             {missed.map((row) => (
-              <div key={row.id} className="rounded-xl border border-gamosa-red/30 bg-gamosa-red/5 px-4 py-4">
-                <p className="font-medium text-deep-hill">{row.title}</p>
-                <p className="mt-1 text-sm text-gamosa-red">
-                  Scheduled for {row.time} but was not marked done.
-                </p>
-                {bundle.source === "live" ? (
-                  <div className="mt-3">
+              <div
+                key={row.id}
+                className="rounded-2xl border border-gamosa-red/30 bg-gamosa-red/5 p-5 shadow-xs"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p className="font-medium text-deep-hill">
+                      {row.title}
+                    </p>
+                    <p className="mt-1 text-sm text-gamosa-red">
+                      {getReminderStatusLabel(row)}
+                    </p>
+                  </div>
+
+                  {bundle.source === "live" ? (
                     <button
                       type="button"
+                      className="text-xs font-semibold uppercase tracking-wider text-gamosa-red transition-colors hover:text-deep-hill disabled:opacity-50"
                       disabled={busy}
-                      className="text-sm font-medium text-mist-blue transition-colors hover:text-deep-hill disabled:opacity-50"
-                      onClick={() => void deactivateReminder(row.id).then(refresh)}
+                      onClick={() => void deactivate(row.id)}
                     >
-                      Clear / Deactivate
+                      Deactivate
                     </button>
-                  </div>
-                ) : null}
+                  ) : null}
+                </div>
               </div>
             ))}
           </div>
-        </div>
-      ) : null}
+        ) : (
+          <div className="rounded-2xl border border-dashed border-sand bg-white/60 p-6 text-center shadow-xs">
+            <p className="font-medium text-tea-garden">
+              Everything is on track.
+            </p>
+            <p className="mt-1 text-xs text-mist-blue">
+              No missed reminders.
+            </p>
+          </div>
+        )}
+      </div>
 
-      {today.length > 0 ? (
-        <div className="mb-8">
-          <h3 className="mb-3 font-semibold text-deep-hill">Today</h3>
+      <div className="mb-8">
+        <h3 className="mb-3 font-serif text-lg font-medium text-deep-hill">
+          Today
+        </h3>
+
+        {today.length > 0 ? (
           <div className="space-y-3">{today.map(renderRow)}</div>
-        </div>
-      ) : null}
+        ) : (
+          <div className="rounded-2xl border border-dashed border-sand bg-white/60 p-6 text-center shadow-xs">
+            <p className="text-sm text-mist-blue">
+              No reminders scheduled for today.
+            </p>
+          </div>
+        )}
+      </div>
 
-      {upcoming.length > 0 ? (
-        <div className="mb-8">
-          <h3 className="mb-3 font-semibold text-deep-hill">Upcoming</h3>
+      <div className="mb-8">
+        <h3 className="mb-3 font-serif text-lg font-medium text-deep-hill">
+          Upcoming
+        </h3>
+
+        {upcoming.length > 0 ? (
           <div className="space-y-3">{upcoming.map(renderRow)}</div>
-        </div>
-      ) : null}
+        ) : (
+          <div className="rounded-2xl border border-dashed border-sand bg-white/60 p-6 text-center shadow-xs">
+            <p className="text-sm text-mist-blue">
+              No upcoming reminders.
+            </p>
+          </div>
+        )}
+      </div>
 
-      {completed.length > 0 ? (
-        <div className="mb-8 opacity-60 transition-opacity hover:opacity-100">
-          <h3 className="mb-3 font-semibold text-mist-blue">Completed / History</h3>
+      <div className="mb-8 opacity-70 transition-opacity hover:opacity-100">
+        <h3 className="mb-3 font-serif text-lg font-medium text-mist-blue">
+          Completed / History
+        </h3>
+
+        {completed.length > 0 ? (
           <div className="space-y-3">{completed.map(renderRow)}</div>
-        </div>
-      ) : null}
+        ) : (
+          <div className="rounded-2xl border border-dashed border-sand bg-white/60 p-6 text-center shadow-xs">
+            <p className="text-sm text-mist-blue">
+              No completed reminders yet.
+            </p>
+          </div>
+        )}
+      </div>
     </>
   );
 }

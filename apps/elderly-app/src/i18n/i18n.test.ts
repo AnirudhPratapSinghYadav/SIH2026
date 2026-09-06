@@ -10,9 +10,28 @@ describe("i18n", () => {
     expect(t("as", "appName")).toBe("স্মৃতি");
   });
 
+  it("keeps a short splash hook in both languages", () => {
+    expect(t("en", "splashHook")).toBe("A calm companion for your day.");
+    expect(t("as", "splashHook")).toBe("আপোনাৰ দিনৰ বাবে এজন শান্ত সংগী।");
+  });
+
   it("uses natural Assamese game labels", () => {
-    expect(t("as", "memoryMatch")).toBe("স্মৃতি মিলোৱা");
+    expect(t("as", "memoryMatch")).toBe("গামোচা যোৰ");
+    expect(t("as", "attention")).toBe("চাহ পাত চিঙা");
+    expect(t("as", "simpleArithmetic")).toBe("বজাৰৰ হিচাপ");
     expect(t("as", "culturalRiver")).toBe("ব্ৰহ্মপুত্ৰ");
+  });
+
+  it("keeps template placeholders aligned across languages", () => {
+    const templated = (Object.keys(enJson) as Array<keyof typeof enJson>).filter((key) =>
+      /\{\w+\}/.test(enJson[key]),
+    );
+    expect(templated.length).toBeGreaterThan(0);
+    for (const key of templated) {
+      const enSlots = (enJson[key].match(/\{\w+\}/g) ?? []).sort();
+      const asSlots = ((asJson as Record<string, string>)[key]?.match(/\{\w+\}/g) ?? []).sort();
+      expect(asSlots, key).toEqual(enSlots);
+    }
   });
 
   it("keeps warm copy without scores", () => {

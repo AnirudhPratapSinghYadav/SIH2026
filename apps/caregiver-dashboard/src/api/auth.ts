@@ -1,11 +1,14 @@
 import { API_BASE } from "../auth/session";
 
 export type CaregiverLoginResult =
-  | { ok: true; offline: false; accessToken: string }
+  | { ok: true; accessToken: string }
   | { ok: false; message: string };
 
 function normalizeIdentity(value: string): string {
   const trimmed = value.trim();
+  if (!trimmed) {
+    return "";
+  }
   if (trimmed.includes("@")) {
     return trimmed.toLowerCase();
   }
@@ -19,7 +22,14 @@ function normalizeIdentity(value: string): string {
   return digits || trimmed;
 }
 
-async function readErrorMessage(response: Response): Promise<string> {
+function readAccessToken(data: unknown): string | undefined {
+  if (typeof data !== "object" || data === null || !("access_token" in data)) {
+    return undefined;
+  }
+  return typeof data.access_token === "string" ? data.access_token : undefined;
+}
+
+async function readApiMessage(response: Response): Promise<string> {
   try {
     const body = (await response.json()) as { error?: { message?: string } };
     if (body.error?.message) {
@@ -29,7 +39,10 @@ async function readErrorMessage(response: Response): Promise<string> {
     // ignore
   }
   if (response.status === 429) {
-    return "Too many attempts. Wait 15 minutes or restart the backend server.";
+    return "Too many attempts. Restart the API or wait 15 minutes.";
+  }
+  if (response.status === 0) {
+    return `Cannot reach API at ${API_BASE}.`;
   }
   return "Phone, email, or password is not correct.";
 }
@@ -45,28 +58,22 @@ export async function caregiverLogin(
   try {
     const response = await fetch(`${API_BASE}/auth/caregiver/login`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ phone_or_email: identity, password }),
     });
     if (!response.ok) {
-      return { ok: false, message: await readErrorMessage(response) };
+      return { ok: false, message: await readApiMessage(response) };
     }
     const data: unknown = await response.json();
-    const accessToken =
-      typeof data === "object" && data !== null && "access_token" in data
-        ? (data as { access_token?: string }).access_token
-        : undefined;
+    const accessToken = readAccessToken(data);
     if (!accessToken) {
       return { ok: false, message: "Server did not return a session token." };
     }
-    return { ok: true, offline: false, accessToken };
+    return { ok: true, accessToken };
   } catch {
     return {
       ok: false,
-      message:
-        "Cannot reach the API at " +
-        API_BASE +
-        ". Start the backend on port 8000 and check VITE_API_URL in .env.",
+      message: `Cannot reach API at ${API_BASE}. Is the backend running on port 8000?`,
     };
   }
 }

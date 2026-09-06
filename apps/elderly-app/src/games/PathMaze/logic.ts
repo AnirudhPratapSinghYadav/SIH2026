@@ -1,8 +1,8 @@
 export type MazeCell = { row: number; col: number };
 
-/** Seeded pseudo-random for reproducible demos per grid size. */
+/** Small LCG so a path can be reproduced from a seed (tests) while play uses Date.now(). */
 function seededRandom(seed: number): () => number {
-  let state = seed;
+  let state = seed >>> 0;
   return () => {
     state = (state * 1664525 + 1013904223) % 4294967296;
     return state / 4294967296;
@@ -10,11 +10,12 @@ function seededRandom(seed: number): () => number {
 }
 
 /**
- * Winding path with occasional detours — not a straight snake.
- * Visuospatial: user must follow glowing next step, not memorize a line.
+ * Winding path from the top-left to the bottom-right corner. Each call with a
+ * fresh seed yields a different route, so the player has to remember the path
+ * they were shown rather than a fixed pattern.
  */
-export function generateMazePath(size: number): MazeCell[] {
-  const rand = seededRandom(size * 7919 + 104729);
+export function generateMazePath(size: number, seed: number = Date.now()): MazeCell[] {
+  const rand = seededRandom(seed + size * 7919);
   const path: MazeCell[] = [{ row: 0, col: 0 }];
   let row = 0;
   let col = 0;

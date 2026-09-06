@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 
+import { GameErrorBoundary } from "./components/GameErrorBoundary";
 import { AppFrame } from "./layout/AppFrame";
 import { ArithmeticGame } from "./games/Arithmetic/ArithmeticGame";
 import { AttentionGame } from "./games/AttentionReaction/AttentionGame";
@@ -25,20 +26,20 @@ export function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/" element={<RootGate />} />
         <Route path="/games" element={<GameSelect />} />
-        <Route path="/games/memory-match" element={<MemoryMatch />} />
-        <Route path="/games/attention-reaction" element={<AttentionGame />} />
-        <Route path="/games/sequencing" element={<SequencingGame />} />
-        <Route path="/games/picture-naming" element={<NamingGame />} />
-        <Route path="/games/arithmetic" element={<ArithmeticGame />} />
-        <Route path="/games/path-maze" element={<PathMazeGame />} />
-        <Route path="/games/face-recall" element={<FaceRecallGame />} />
-        <Route path="/games/memory-match/result" element={<GameResult />} />
-        <Route path="/games/attention-reaction/result" element={<GameResult />} />
-        <Route path="/games/sequencing/result" element={<GameResult />} />
-        <Route path="/games/picture-naming/result" element={<GameResult />} />
-        <Route path="/games/arithmetic/result" element={<GameResult />} />
-        <Route path="/games/path-maze/result" element={<GameResult />} />
-        <Route path="/games/face-recall/result" element={<GameResult />} />
+        <Route path="/games/memory-match" element={<GameErrorBoundary><MemoryMatch /></GameErrorBoundary>} />
+        <Route path="/games/attention-reaction" element={<GameErrorBoundary><AttentionGame /></GameErrorBoundary>} />
+        <Route path="/games/sequencing" element={<GameErrorBoundary><SequencingGame /></GameErrorBoundary>} />
+        <Route path="/games/picture-naming" element={<GameErrorBoundary><NamingGame /></GameErrorBoundary>} />
+        <Route path="/games/arithmetic" element={<GameErrorBoundary><ArithmeticGame /></GameErrorBoundary>} />
+        <Route path="/games/path-maze" element={<GameErrorBoundary><PathMazeGame /></GameErrorBoundary>} />
+        <Route path="/games/face-recall" element={<GameErrorBoundary><FaceRecallGame /></GameErrorBoundary>} />
+        <Route path="/games/memory-match/result" element={<GameErrorBoundary><GameResult /></GameErrorBoundary>} />
+        <Route path="/games/attention-reaction/result" element={<GameErrorBoundary><GameResult /></GameErrorBoundary>} />
+        <Route path="/games/sequencing/result" element={<GameErrorBoundary><GameResult /></GameErrorBoundary>} />
+        <Route path="/games/picture-naming/result" element={<GameErrorBoundary><GameResult /></GameErrorBoundary>} />
+        <Route path="/games/arithmetic/result" element={<GameErrorBoundary><GameResult /></GameErrorBoundary>} />
+        <Route path="/games/path-maze/result" element={<GameErrorBoundary><GameResult /></GameErrorBoundary>} />
+        <Route path="/games/face-recall/result" element={<GameErrorBoundary><GameResult /></GameErrorBoundary>} />
         <Route path="/reminders" element={<Reminders />} />
         <Route path="/memories" element={<Reminiscence />} />
         <Route path="/memories/personal" element={<MemoryPersonal />} />

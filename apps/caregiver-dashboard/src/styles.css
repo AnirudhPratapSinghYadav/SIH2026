@@ -67,9 +67,13 @@ input {
   }
 }
 
-/* Story landing — smooth native scroll */
+/* Story landing — typography & smooth native scroll */
 .story-page {
   min-height: 100vh;
+  font-family: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 html:has(.story-page) {
@@ -99,5 +103,24 @@ html:has(.story-page) {
     opacity: 1;
     transform: none;
     transition: none;
+  }
+}
+
+.time-wheel {
+  scroll-snap-type: y mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.time-wheel::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .time-wheel {
+    scroll-behavior: auto;
   }
 }

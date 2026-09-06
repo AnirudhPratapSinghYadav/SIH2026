@@ -1,14 +1,19 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 
+import { useCaregiverNotifications } from "../hooks/useCaregiverNotifications";
 import { Sidebar } from "./Sidebar";
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({ children }: { children: ReactNode }) {
   const [navOpen, setNavOpen] = useState(false);
+
+  useCaregiverNotifications(true);
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
       <Sidebar open={navOpen} onClose={() => setNavOpen(false)} />
-      <div className="flex min-w-0 flex-1 flex-col">
+
+      <div className="flex min-w-0 flex-1 flex-col mx-auto w-full max-w-7xl">
         <header className="flex items-center gap-3 border-b border-mist-blue/20 bg-rice-white px-4 py-3 md:hidden">
           <button
             type="button"
@@ -18,10 +23,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             ☰
           </button>
-          <p className="font-semibold text-deep-hill">Smriti Caregiver</p>
+
+          <p className="font-semibold text-deep-hill">
+            Smriti Caregiver
+          </p>
         </header>
-        <main className="page-fade min-w-0 flex-1 px-4 py-5 sm:px-8 sm:py-7">{children}</main>
+
+        <main className="page-fade min-w-0 flex-1 px-4 py-5 sm:px-8 sm:py-7">
+          {children}
+        </main>
       </div>
+
       {navOpen ? (
         <button
           type="button"

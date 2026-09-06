@@ -9,12 +9,23 @@ export function clockAngles(now: Date) {
   };
 }
 
+/** Live clock that re-renders on the minute boundary (plus a first tick right away). */
 export function useNow(language: string) {
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
-    const tick = window.setInterval(() => setNow(new Date()), 10000);
-    return () => window.clearInterval(tick);
+    let interval: number | null = null;
+    const msToNextMinute = 60_000 - (Date.now() % 60_000) + 50;
+    const align = window.setTimeout(() => {
+      setNow(new Date());
+      interval = window.setInterval(() => setNow(new Date()), 60_000);
+    }, msToNextMinute);
+    return () => {
+      window.clearTimeout(align);
+      if (interval !== null) {
+        window.clearInterval(interval);
+      }
+    };
   }, [language]);
 
   const locale = language === "as" ? "as-IN" : "en-IN";

@@ -5,22 +5,39 @@ import { Chrome } from "../components/Chrome";
 import { LargeButton } from "../components/LargeButton";
 import { useI18n } from "../context/LanguageContext";
 import { clearAuthSession } from "../lib/authStorage";
+import { SPLASH_STORAGE_KEY } from "../lib/splashGate";
+import {
+  canRequestReminderAlerts,
+  handleReminderAlertButtonClick,
+  readReminderNotificationPermissionState,
+  reminderAlertLabelKey,
+} from "../lib/reminderNotificationPermission";
 import { useCompanionVoice } from "../voice/CompanionVoice";
 
 export function Settings() {
   const { tx, language, setLanguage, textSize, setTextSize } = useI18n();
-  const { voiceEnabled, setVoiceEnabled, speechAvailable, listenAvailable, bhashiniAvailable } =
-    useCompanionVoice();
+  const {
+    voiceEnabled,
+    setVoiceEnabled,
+    slowVoice,
+    setSlowVoice,
+    speechAvailable,
+    listenAvailable,
+    bhashiniAvailable,
+  } = useCompanionVoice();
   const [confirm, setConfirm] = useState(false);
+  const [alertPermission, setAlertPermission] = useState(readReminderNotificationPermissionState);
   const navigate = useNavigate();
 
   return (
     <main>
       <Chrome backTo="/" />
       <h1 className="font-display text-h1">{tx("settings")}</h1>
-      <section className="mt-8">
-        <p className="mb-3 text-body">{tx("language")}</p>
-        <div className="grid grid-cols-2 gap-tap">
+
+      {/* Language */}
+      <section className="mt-6 card-gentle px-4 py-4">
+        <p className="mb-3 text-body font-semibold">{tx("language")}</p>
+        <div className="grid grid-cols-2 gap-2">
           <LargeButton
             tone={language === "en" ? "primary" : "quiet"}
             onClick={() => setLanguage("en")}
@@ -35,29 +52,38 @@ export function Settings() {
           </LargeButton>
         </div>
       </section>
-      <section className="mt-8">
-        <p className="mb-3 text-body">{tx("textSize")}</p>
-        <div className="grid grid-cols-2 gap-tap">
+
+      {/* Text size with live preview */}
+      <section className="mt-5 card-gentle px-4 py-4">
+        <p className="mb-3 text-body font-semibold">{tx("textSize")}</p>
+        <div className="grid grid-cols-2 gap-2">
           <LargeButton
+            className="!min-h-[3.25rem] !px-2 !text-[0.85em]"
             tone={textSize === "comfortable" ? "secondary" : "quiet"}
             onClick={() => setTextSize("comfortable")}
           >
             {tx("textSizeComfortable")}
           </LargeButton>
           <LargeButton
+            className="!min-h-[3.25rem] !px-2 !text-[0.85em]"
             tone={textSize === "large" ? "secondary" : "quiet"}
             onClick={() => setTextSize("large")}
           >
             {tx("textSizeLarge")}
           </LargeButton>
         </div>
+        <div className="mt-3 rounded-2xl bg-olive-surface px-3 py-2">
+          <p className="text-body text-warm-muted">{tx("textSizePreview")}</p>
+        </div>
       </section>
-      <section className="mt-8">
-        <p className="mb-3 text-body">{tx("voiceCompanion")}</p>
+
+      {/* Voice companion */}
+      <section className="mt-5 card-gentle px-4 py-4">
+        <p className="mb-3 text-body font-semibold">{tx("voiceCompanion")}</p>
         {!speechAvailable ? (
-          <p className="text-body text-mist-blue">{tx("voiceUnavailable")}</p>
+          <p className="text-body text-warm-muted">{tx("voiceUnavailable")}</p>
         ) : (
-          <div className="grid grid-cols-2 gap-tap">
+          <div className="grid grid-cols-2 gap-2">
             <LargeButton
               tone={voiceEnabled ? "secondary" : "quiet"}
               onClick={() => setVoiceEnabled(true)}
@@ -72,23 +98,62 @@ export function Settings() {
             </LargeButton>
           </div>
         )}
+        {speechAvailable && voiceEnabled ? (
+          <div className="mt-3">
+            <p className="mb-2 text-body font-semibold">{tx("voiceSpeed")}</p>
+            <div className="grid grid-cols-2 gap-2">
+              <LargeButton
+                className="!min-h-[3.25rem] !px-2 !text-[0.85em]"
+                tone={!slowVoice ? "secondary" : "quiet"}
+                onClick={() => setSlowVoice(false)}
+              >
+                {tx("normalVoice")}
+              </LargeButton>
+              <LargeButton
+                className="!min-h-[3.25rem] !px-2 !text-[0.85em]"
+                tone={slowVoice ? "secondary" : "quiet"}
+                onClick={() => setSlowVoice(true)}
+              >
+                {tx("slowVoice")}
+              </LargeButton>
+            </div>
+          </div>
+        ) : null}
         {speechAvailable && !listenAvailable ? (
-          <p className="mt-3 text-body text-mist-blue">{tx("micUnavailable")}</p>
+          <p className="mt-3 text-body text-warm-muted">{tx("micUnavailable")}</p>
         ) : null}
         {bhashiniAvailable ? (
-          <p className="mt-3 text-body text-tea-garden">{tx("bhashiniVoiceOn")}</p>
-        ) : speechAvailable ? (
-          <p className="mt-3 text-body text-mist-blue">{tx("voiceFallbackNote")}</p>
+          <p className="mt-3 text-body text-olive-primary">{tx("bhashiniVoiceOn")}</p>
         ) : null}
       </section>
+
+      {/* Reminder alerts */}
+      <section className="mt-6 card-gentle px-5 py-5">
+        <p className="mb-3 text-body font-semibold">{tx("reminderAlerts")}</p>
+        <LargeButton
+          tone={
+            alertPermission === "default" || alertPermission === "granted" ? "secondary" : "quiet"
+          }
+          disabled={!canRequestReminderAlerts(alertPermission)}
+          onClick={() => {
+            void handleReminderAlertButtonClick(() =>
+              setAlertPermission(readReminderNotificationPermissionState()),
+            );
+          }}
+        >
+          {tx(reminderAlertLabelKey(alertPermission))}
+        </LargeButton>
+      </section>
+
+      {/* Sign out */}
       <section className="mt-10">
         {confirm ? (
-          <div className="space-y-4">
+          <div className="card-gentle space-y-4 px-5 py-5">
             <p className="text-body-lg">{tx("signOutConfirm")}</p>
             <LargeButton
               onClick={() => {
                 clearAuthSession();
-                window.sessionStorage.removeItem("smriti.splash");
+                window.sessionStorage.removeItem(SPLASH_STORAGE_KEY);
                 navigate("/login", { replace: true });
               }}
             >

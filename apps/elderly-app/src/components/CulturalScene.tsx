@@ -10,6 +10,8 @@ export function CulturalScene({ id }: { id: CulturalSceneId }) {
         alt=""
         className="scene-art w-full rounded-2xl object-cover"
         style={{ minHeight: "12rem", maxHeight: "20rem" }}
+        loading="lazy"
+        decoding="async"
       />
     );
   }

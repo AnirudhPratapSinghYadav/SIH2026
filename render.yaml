@@ -1,21 +1,73 @@
+# Render Blueprint — Smriti API + Postgres
+# Deploy: Render dashboard → New → Blueprint → pick this repo → Apply.
+# Full walkthrough: docs/DEPLOY.md
+#
+# Free tier notes
+#   * Postgres free plan expires after 30 days (enough for the SIH demo).
+#   * Persistent disks are NOT available on free web services. Without a disk
+#     caregiver-uploaded photos live in the container filesystem and are lost
+#     on every deploy/restart. The judge demo photo is re-created on every boot
+#     because the start command re-runs the idempotent seed script.
+#   * To keep uploads across restarts: set `plan: starter` and un-comment the
+#     `disk:` block (UPLOAD_DIR already points at the mount path).
+
 services:
   - type: web
     name: smriti-api
     runtime: python
+    plan: free
+    region: singapore
     rootDir: apps/backend
     buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    # 1. apply migrations  2. seed/refresh judge demo accounts (idempotent; a
+    # failure is logged but does not block the API)  3. serve
+    startCommand: >-
+      alembic upgrade head &&
+      (python ../../scripts/seed_judge_demo.py || echo "WARN: judge demo seed failed; API still starting") &&
+      uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
+    autoDeploy: true
+    # disk:
+    #   name: smriti-uploads
+    #   mountPath: /var/data
+    #   sizeGB: 1
     envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.10"
       - key: ENV
         value: production
+      - key: DEBUG
+        value: "false"
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: smriti-db
+          property: connectionString
+      # Render generates a random 256-bit secret (well above the 32-char
+      # minimum enforced by app/core/config.py when ENV=production).
       - key: JWT_SECRET_KEY
-        sync: false
+        generateValue: true
+      - key: JWT_ALGORITHM
+        value: HS256
+      # Comma-separated list. Fill in the two Vercel URLs after the frontend
+      # deploys (no trailing slashes), e.g.
+      #   https://smriti-elderly.vercel.app,https://smriti-caregiver.vercel.app
       - key: ALLOWED_ORIGINS
         sync: false
+      # Relative to apps/backend (ephemeral). With a disk use /var/data/uploads.
+      - key: UPLOAD_DIR
+        value: uploads
+      # Optional Bhashini ULCA credentials for real Assamese TTS. Leave blank to
+      # fall back to Web Speech in the elderly app.
       - key: BHASHINI_API_KEY
         sync: false
       - key: BHASHINI_TTS_SERVICE_ID
         sync: false
+      - key: BHASHINI_TTS_GENDER
+        value: female
+
+databases:
+  - name: smriti-db
+    plan: free
+    region: singapore
+    databaseName: smriti
+    user: smriti

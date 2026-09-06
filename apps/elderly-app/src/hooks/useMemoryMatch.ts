@@ -1,36 +1,53 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { loadFamilyMemories } from "../api/memories";
-import { resolveCachedPhotoUrl } from "../db/memoryBlobCache";
+import { loadFamilyMemories, resolveMediaUrl, type ApiMemoryItem } from "../api/memories";
 import { useI18n } from "../context/LanguageContext";
 import { MOTIF_MEMORY_PROMPTS } from "../data/motifPrompts";
+import { readCachedFamilyMemories } from "../db/memoryCache";
 import { dealMemoryCardsMixed, evaluateFlip, MOTIFS, type MemoryCard } from "../games/memory";
-import type { MotifId } from "../games/memory/deal";
+import { memoryFamilyPhotoMode } from "../lib/adaptive";
+import { readUserId } from "../lib/authStorage";
 import { useAdaptiveDifficulty } from "./useAdaptiveDifficulty";
+import { useFeedback } from "./useFeedback";
 import { useGameSession } from "./useGameSession";
-import { useIdleNudge } from "./useIdleNudge";
 import { useRegisterGameQuit } from "./useRegisterGameQuit";
-
-function motifsForPairs(pairCount: number): MotifId[] {
-  return MOTIFS.slice(0, Math.min(MOTIFS.length, Math.max(3, pairCount)));
-}
 
 export function useMemoryMatch() {
   const { tx, language } = useI18n();
   const navigate = useNavigate();
   const adaptive = useAdaptiveDifficulty("memory_match");
   const { markStarted, recordResult, elapsedSec } = useGameSession();
+  const { feedback, correct, wrong } = useFeedback();
   const [cards, setCards] = useState<MemoryCard[]>([]);
   const [open, setOpen] = useState<string[]>([]);
   const [matched, setMatched] = useState<string[]>([]);
   const [locked, setLocked] = useState(false);
   const [nudge, setNudge] = useState("");
   const [bloomKey, setBloomKey] = useState<string | null>(null);
+  const [wrongPair, setWrongPair] = useState<string[]>([]);
+  const [photoMode, setPhotoMode] = useState(false);
   const errors = useRef(0);
   const flips = useRef(0);
   const hintsUsed = useRef(0);
   const finished = useRef(false);
+  const timers = useRef<number[]>([]);
+
+  const later = useCallback((fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      timers.current = timers.current.filter((t) => t !== id);
+      fn();
+    }, ms);
+    timers.current.push(id);
+  }, []);
+
+  useEffect(
+    () => () => {
+      timers.current.forEach((id) => window.clearTimeout(id));
+      timers.current = [];
+    },
+    [],
+  );
 
   useRegisterGameQuit({
     gameType: "memory_match",
@@ -38,13 +55,12 @@ export function useMemoryMatch() {
     difficulty: adaptive.difficulty,
     recordResult,
     elapsedSec,
+    snapshot: () => ({
+      errors: errors.current,
+      hintsUsed: hintsUsed.current,
+      progressPct: adaptive.pairCount ? (matched.length / adaptive.pairCount) * 100 : 0,
+    }),
   });
-
-  const bumpActivity = useIdleNudge(
-    adaptive.ready && !finished.current,
-    30_000,
-    useCallback(() => setNudge(tx("needHelp")), [tx]),
-  );
 
   useEffect(() => {
     markStarted("/games/memory-match");
@@ -56,31 +72,48 @@ export function useMemoryMatch() {
     }
     let cancelled = false;
     void (async () => {
-      const family = await loadFamilyMemories();
+      // Family photo mode: only at the top levels, and only when the elder's
+      // own photos are already cached on this device (offline-safe). Falls back
+      // to the object motifs when there are none.
+      let family: ApiMemoryItem[] = [];
+      if (memoryFamilyPhotoMode(adaptive.difficulty)) {
+        const userId = readUserId();
+        try {
+          family = userId ? await readCachedFamilyMemories(userId) : [];
+          if (family.length === 0 && navigator.onLine) {
+            family = await loadFamilyMemories();
+          }
+        } catch {
+          family = [];
+        }
+      }
       if (cancelled) {
         return;
       }
-      const photos = await Promise.all(
-        family.slice(0, 3).map(async (item) => ({
-          id: item.id,
-          url: await resolveCachedPhotoUrl(item.media_url),
-          label: item.title[language] ?? item.title.en ?? item.title.as ?? "Family",
-        })),
-      );
-      setCards(
-        dealMemoryCardsMixed(adaptive.pairCount, motifsForPairs(adaptive.pairCount), photos),
-      );
+      const photos = family.slice(0, 4).map((item) => ({
+        id: item.id,
+        url: resolveMediaUrl(item.media_url),
+        label: item.title[language] ?? item.title.en ?? item.title.as ?? tx("familyFallback"),
+      }));
+      try {
+        setPhotoMode(photos.length > 0);
+        setCards(dealMemoryCardsMixed(adaptive.pairCount, MOTIFS, photos));
+      } catch {
+        setPhotoMode(false);
+        setCards(dealMemoryCardsMixed(adaptive.pairCount, MOTIFS, []));
+      }
       setOpen([]);
       setMatched([]);
       setNudge("");
       errors.current = 0;
       flips.current = 0;
+      hintsUsed.current = 0;
       finished.current = false;
     })();
     return () => {
       cancelled = true;
     };
-  }, [adaptive.pairCount, adaptive.ready, language]);
+  }, [adaptive.difficulty, adaptive.pairCount, adaptive.ready, language, tx]);
 
   useEffect(() => {
     if (!adaptive.ready || matched.length === 0 || matched.length < adaptive.pairCount) {
@@ -94,7 +127,7 @@ export function useMemoryMatch() {
     const totalPairs = adaptive.pairCount;
     const accuracy = Math.max(
       0,
-      Math.min(100, Math.round((totalPairs / Math.max(totalPairs, flips.current / 2)) * 100)),
+      Math.min(100, Math.round((totalPairs / Math.max(totalPairs, flips.current)) * 100)),
     );
     const timer = window.setTimeout(() => {
       void recordResult({
@@ -102,7 +135,7 @@ export function useMemoryMatch() {
         gamePath: "/games/memory-match",
         difficulty: adaptive.difficulty,
         accuracy,
-        reactionTimeMs: Math.round((elapsedSec() * 1000) / Math.max(1, totalPairs)),
+        reactionTimeMs: Math.round((elapsedSec() * 1000) / Math.max(1, flips.current)),
         errors: errors.current,
         hintsUsed: hintsUsed.current,
         sessionDurationSec: elapsedSec(),
@@ -124,7 +157,6 @@ export function useMemoryMatch() {
 
   const onTap = useCallback(
     (card: MemoryCard) => {
-      bumpActivity();
       if (locked || open.includes(card.uid) || matched.includes(card.matchKey) || !cards.length) {
         return;
       }
@@ -140,6 +172,7 @@ export function useMemoryMatch() {
         setMatched((current) => [...current, result.matchKey]);
         setOpen([]);
         setBloomKey(result.matchKey);
+        correct();
         if (card.photoLabel) {
           setNudge(`${tx("pairFound")} ${card.photoLabel}`);
         } else if (card.motif) {
@@ -148,45 +181,57 @@ export function useMemoryMatch() {
         } else {
           setNudge(tx("pairFound"));
         }
-        window.setTimeout(() => setBloomKey(null), 480);
+        later(() => setBloomKey(null), 520);
         return;
       }
       errors.current += 1;
       setLocked(true);
+      setWrongPair(next);
+      wrong();
       setNudge(tx("tryAgainGentle"));
-      window.setTimeout(() => {
+      later(() => {
         setOpen([]);
+        setWrongPair([]);
         setLocked(false);
       }, adaptive.mismatchMs);
     },
-    [adaptive.mismatchMs, bumpActivity, cards, locked, matched, open, tx],
+    [adaptive.mismatchMs, cards, correct, later, locked, matched, open, tx, wrong],
   );
 
   const requestHint = useCallback(() => {
-    bumpActivity();
-    if (!cards.length || matched.length >= adaptive.pairCount) {
+    if (!cards.length || matched.length >= adaptive.pairCount || locked) {
       return;
     }
     hintsUsed.current += 1;
-    const unmatched = cards.find(
+    // Reveal a pair briefly, not just one tile — a single tile is not a usable hint.
+    const candidate = cards.find(
       (card) => !matched.includes(card.matchKey) && !open.includes(card.uid),
     );
-    if (unmatched) {
-      setNudge(tx("needHint"));
-      setOpen([unmatched.uid]);
-      window.setTimeout(() => setOpen([]), 1200);
+    if (!candidate) {
+      return;
     }
-  }, [adaptive.pairCount, bumpActivity, cards, matched, open, tx]);
+    const partner = cards.find((card) => card.matchKey === candidate.matchKey && card.uid !== candidate.uid);
+    setNudge(tx("needHint"));
+    setLocked(true);
+    setOpen(partner ? [candidate.uid, partner.uid] : [candidate.uid]);
+    later(() => {
+      setOpen([]);
+      setLocked(false);
+    }, 1300);
+  }, [adaptive.pairCount, cards, later, locked, matched, open, tx]);
 
   return {
     ready: adaptive.ready && cards.length > 0,
     cards,
     open,
     matched,
+    wrongPair,
+    photoMode,
     pairCount: adaptive.pairCount,
     difficulty: adaptive.difficulty,
     nudge: nudge || tx("memoryHint"),
     bloomKey,
+    feedback,
     onTap,
     requestHint,
   };

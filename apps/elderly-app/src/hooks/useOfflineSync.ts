@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react";
 
-import { flushOutbox, failedOutboxCount, pendingOutboxCount } from "../db/syncOutbox";
-import { readLanguage } from "../i18n";
-import { pullCaregiverData } from "../lib/inboundSync";
+import { failedOutboxCount, pendingOutboxCount } from "../db/syncOutbox";
+import { captureAuthScopedSnapshot, isAuthScopedSnapshotCurrent } from "../lib/authLoadScope";
 import { readAccessToken } from "../lib/authStorage";
-import { quitActiveGameIfNeeded } from "../lib/gameSessionRegistry";
+import { whenSplashComplete } from "../lib/splashGate";
+import { AUTH_SESSION_CHANGED_EVENT, runSyncCycle } from "../lib/syncCycle";
 
 const RETRY_MS = [5000, 15000, 45000, 120000];
-const PULL_MS = 30_000;
 
 export { readAccessToken } from "../lib/authStorage";
 
@@ -24,34 +23,38 @@ export function useOfflineSync() {
     let attempt = 0;
 
     async function refreshCounts() {
-      setPending(await pendingOutboxCount());
-      setFailed(await failedOutboxCount());
-    }
-
-    async function runInboundPull() {
-      if (!navigator.onLine || !readAccessToken()) {
+      const snapshot = captureAuthScopedSnapshot();
+      const [nextPending, nextFailed] = await Promise.all([
+        pendingOutboxCount(),
+        failedOutboxCount(),
+      ]);
+      if (!isAuthScopedSnapshotCurrent(snapshot)) {
         return;
       }
-      await pullCaregiverData(readLanguage());
+      setPending(nextPending);
+      setFailed(nextFailed);
     }
 
-    async function runFlush() {
-      const count = await flushOutbox(readAccessToken());
-      await runInboundPull();
+    async function runCycle(force = false) {
+      const snapshot = captureAuthScopedSnapshot();
+      const { flushed } = await runSyncCycle({ force });
+      if (!isAuthScopedSnapshotCurrent(snapshot)) {
+        return flushed;
+      }
       await refreshCounts();
-      if (count > 0) {
+      if (flushed > 0) {
         setLastFlush(Date.now());
         attempt = 0;
       }
-      return count;
+      return flushed;
     }
 
     function scheduleRetry() {
       const delay = RETRY_MS[Math.min(attempt, RETRY_MS.length - 1)];
       retryTimer = window.setTimeout(async () => {
         attempt += 1;
-        const count = await runFlush();
-        if (count === 0 && navigator.onLine && (await pendingOutboxCount()) > 0) {
+        const flushed = await runCycle();
+        if (flushed === 0 && navigator.onLine && (await pendingOutboxCount()) > 0) {
           scheduleRetry();
         }
       }, delay);
@@ -59,8 +62,9 @@ export function useOfflineSync() {
 
     function onOnline() {
       setOnline(true);
-      void runFlush().then(async (count) => {
-        if (count === 0 && (await pendingOutboxCount()) > 0) {
+      // Coming back online is the one moment worth ignoring per-item backoff.
+      void runCycle(true).then(async (flushed) => {
+        if (flushed === 0 && (await pendingOutboxCount()) > 0) {
           scheduleRetry();
         }
       });
@@ -73,53 +77,52 @@ export function useOfflineSync() {
       }
     }
 
-    window.addEventListener("online", onOnline);
-    window.addEventListener("offline", onOffline);
-    void runFlush().then(async (count) => {
-      if (count === 0 && navigator.onLine && (await pendingOutboxCount()) > 0) {
-        scheduleRetry();
+    function onAuthSessionChanged() {
+      setPending(0);
+      setFailed(0);
+      void refreshCounts();
+      if (navigator.onLine && readAccessToken()) {
+        void runCycle();
       }
-    });
+    }
 
     function onVisible() {
-      if (document.visibilityState === "visible" && navigator.onLine) {
-        void runFlush();
+      if (typeof document !== "undefined" && document.visibilityState === "visible" && navigator.onLine) {
+        void runCycle();
       }
     }
 
-    function onPageHide() {
-      void quitActiveGameIfNeeded();
-      if (navigator.onLine) {
-        void flushOutbox(readAccessToken());
-      }
-    }
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("focus", onVisible);
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener(AUTH_SESSION_CHANGED_EVENT, onAuthSessionChanged);
 
-    const flushInterval = window.setInterval(() => {
+    const stopWaiting = whenSplashComplete(() => {
+      void runCycle().then(async (flushed) => {
+        if (flushed === 0 && navigator.onLine && (await pendingOutboxCount()) > 0) {
+          scheduleRetry();
+        }
+      });
+    });
+
+    const interval = window.setInterval(() => {
       if (navigator.onLine) {
-        void runFlush();
+        void runCycle();
       }
     }, 60000);
 
-    const pullInterval = window.setInterval(() => {
-      if (navigator.onLine) {
-        void runInboundPull();
-      }
-    }, PULL_MS);
-
-    document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("pagehide", onPageHide);
-    void runInboundPull();
-
     return () => {
+      stopWaiting();
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
+      window.removeEventListener("focus", onVisible);
       document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, onAuthSessionChanged);
       if (retryTimer) {
         window.clearTimeout(retryTimer);
       }
-      window.clearInterval(flushInterval);
-      window.clearInterval(pullInterval);
+      window.clearInterval(interval);
     };
   }, []);
 

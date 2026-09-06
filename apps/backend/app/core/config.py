@@ -33,6 +33,7 @@ class Settings(BaseSettings):
 
     allowed_origins: str = (
         "http://localhost:5173,http://localhost:5174,"
+        "http://127.0.0.1:5173,http://127.0.0.1:5174,"
         "https://app.smriti.in,https://caregiver.smriti.in"
     )
 
@@ -44,6 +45,22 @@ class Settings(BaseSettings):
     bhashini_api_key: str = ""
     bhashini_tts_service_id: str = ""
     bhashini_tts_gender: str = "female"
+
+    @field_validator("database_url")
+    @classmethod
+    def normalize_database_url(cls, value: str) -> str:
+        """Accept Heroku/Render-style ``postgres://`` URLs.
+
+        SQLAlchemy 2 only recognises ``postgresql://`` (or an explicit
+        driver such as ``postgresql+psycopg2://``); Render injects
+        ``postgres://`` via ``fromDatabase``. Normalise here so both
+        the app engine and Alembic (which read ``settings.database_url``)
+        get a valid URL.
+        """
+        value = value.strip()
+        if value.startswith("postgres://"):
+            return "postgresql://" + value[len("postgres://") :]
+        return value
 
     @field_validator("jwt_secret_key")
     @classmethod

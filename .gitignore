@@ -34,3 +34,6 @@ Thumbs.db
 *.log
 .turbo/
 coverage/
+
+# Runtime uploads (seed copies photos here; never commit user files)
+apps/backend/uploads/

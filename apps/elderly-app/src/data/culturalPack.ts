@@ -75,5 +75,19 @@ export function loadBundledCulturalPack(language: string): CulturalItem[] {
   return pack.items.map(normalizeItem);
 }
 
+/** The pack stores English state names; map them to i18n keys so Assamese users see অসম, not "Assam". */
+export function stateLabelKey(state: string): "stateAssam" | "stateNagaland" | "stateManipur" | null {
+  switch (state.trim().toLowerCase()) {
+    case "assam":
+      return "stateAssam";
+    case "nagaland":
+      return "stateNagaland";
+    case "manipur":
+      return "stateManipur";
+    default:
+      return null;
+  }
+}
+
 /** Primary Assam + NER pack bundled for offline reminiscence and games. */
 export const CULTURAL_PACK: CulturalItem[] = loadBundledCulturalPack("as");

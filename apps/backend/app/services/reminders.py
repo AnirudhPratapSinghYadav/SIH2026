@@ -2,23 +2,55 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundError, ValidationError
 from app.models.reminder import Reminder
+from app.services.sync_window import database_utc_now, normalize_db_timestamp
+
+RECURRENCE_RULES: frozenset[str] = frozenset({"once", "daily", "weekly"})
+RECURRENCE_PERIODS: dict[str, timedelta] = {
+    "daily": timedelta(days=1),
+    "weekly": timedelta(days=7),
+}
 
 
-def _advance_daily(reminder: Reminder, now: datetime) -> None:
-    """Move scheduled_time to the next daily slot after now."""
-    next_time = reminder.scheduled_time
-    if next_time.tzinfo is None:
-        next_time = next_time.replace(tzinfo=timezone.utc)
-    while next_time <= now:
-        next_time += timedelta(days=1)
-    reminder.scheduled_time = next_time
+def normalize_recurrence(rule: str | None) -> str:
+    """Return a canonical recurrence rule or raise a validation error.
+
+    ``None`` and empty strings collapse to ``"once"`` so older clients keep
+    working; anything else must be one of :data:`RECURRENCE_RULES`.
+    """
+    if rule is None or not rule.strip():
+        return "once"
+    value = rule.strip().lower()
+    if value not in RECURRENCE_RULES:
+        raise ValidationError(
+            "recurrence_rule must be one of once, daily, weekly",
+            field="recurrence_rule",
+        )
+    return value
+
+
+def next_occurrence(scheduled_time: datetime, rule: str, now: datetime) -> datetime:
+    """Advance ``scheduled_time`` by the recurrence period until it is after ``now``.
+
+    Keeps the wall-clock time of day stable (we add whole days) and skips any
+    occurrences that were already missed, so a reminder acknowledged three days
+    late lands on the next real slot rather than three stale ones.
+    """
+    period = RECURRENCE_PERIODS.get(rule)
+    if period is None:
+        return scheduled_time
+    scheduled = normalize_db_timestamp(scheduled_time)
+    current = normalize_db_timestamp(now)
+    following = scheduled + period
+    while following <= current:
+        following += period
+    return following
 
 
 def list_reminders(
@@ -63,7 +95,7 @@ def create_reminder(
         type=reminder_type,
         title=title,
         scheduled_time=scheduled_time,
-        recurrence_rule=recurrence_rule,
+        recurrence_rule=normalize_recurrence(recurrence_rule),
         is_active=True,
     )
     db.add(reminder)
@@ -93,8 +125,11 @@ def update_reminder(
         reminder.title = title
     if scheduled_time is not None:
         reminder.scheduled_time = scheduled_time
+        # A caregiver re-scheduling a reminder is re-arming it: the previous
+        # acknowledgement belonged to the old slot.
+        reminder.last_acknowledged_at = None
     if recurrence_rule is not None:
-        reminder.recurrence_rule = recurrence_rule
+        reminder.recurrence_rule = normalize_recurrence(recurrence_rule)
     if is_active is not None:
         reminder.is_active = is_active
     db.commit()
@@ -118,9 +153,14 @@ def acknowledge_reminder(
         raise ValidationError(
             "This reminder does not belong to you", field="reminder_id"
         )
-    reminder.last_acknowledged_at = datetime.now(timezone.utc)
-    if reminder.recurrence_rule == "daily":
-        _advance_daily(reminder, reminder.last_acknowledged_at)
+    now = database_utc_now(db)
+    reminder.last_acknowledged_at = now
+    reminder.updated_at = now
+    rule = (reminder.recurrence_rule or "once").lower()
+    if rule in RECURRENCE_PERIODS:
+        # Recurring reminders roll forward so the elderly scheduler sees the
+        # next real slot instead of a stale "done" row forever.
+        reminder.scheduled_time = next_occurrence(reminder.scheduled_time, rule, now)
     db.commit()
     db.refresh(reminder)
     return reminder
@@ -130,13 +170,13 @@ def reminders_changed_since(
     db: Session,
     user_id: UUID,
     since: datetime,
+    *,
+    until: datetime | None = None,
 ) -> list[Reminder]:
-    return (
-        db.query(Reminder)
-        .filter(
-            Reminder.user_id == user_id,
-            Reminder.updated_at >= since,
-        )
-        .order_by(Reminder.updated_at.asc())
-        .all()
+    query = db.query(Reminder).filter(
+        Reminder.user_id == user_id,
+        Reminder.updated_at >= since,
     )
+    if until is not None:
+        query = query.filter(Reminder.updated_at <= until)
+    return query.order_by(Reminder.updated_at.asc()).all()

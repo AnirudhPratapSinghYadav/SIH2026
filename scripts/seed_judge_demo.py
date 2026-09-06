@@ -1,15 +1,18 @@
 """Seed linked demo accounts for SIH judging (idempotent).
 
-Run from repo root after Postgres is up and migrations applied:
+Run from repo root after Postgres is up and migrations applied::
 
     cd apps/backend
     python -m venv .venv  # if needed
-    .venv\Scripts\activate
+    source .venv/bin/activate   # Windows: .venv\\Scripts\\activate
     pip install -r requirements.txt
     alembic upgrade head
     python ../../scripts/seed_judge_demo.py
 
 Prints caregiver + elderly login credentials for the 10-minute demo loop.
+
+Repeated runs leave existing judge accounts, links, reminders, catalog rows,
+and demo sessions in place. Documented credentials are not reset.
 """
 
 from __future__ import annotations
@@ -18,12 +21,16 @@ import sys
 import uuid
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from io import BytesIO
 from pathlib import Path
+
+from PIL import Image, UnidentifiedImageError
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 BACKEND_ROOT = REPO_ROOT / "apps" / "backend"
 sys.path.insert(0, str(BACKEND_ROOT))
 
+from app.core.config import settings  # noqa: E402
 from app.core.security import hash_password  # noqa: E402
 from app.db.session import SessionLocal  # noqa: E402
 from app.models.caregiver import Caregiver  # noqa: E402
@@ -32,8 +39,11 @@ from app.models.game_session import GameSession  # noqa: E402
 from app.models.memory_item import MemoryItem  # noqa: E402
 from app.models.reminder import Reminder  # noqa: E402
 from app.models.user import User  # noqa: E402
-from app.services.game_catalog import ensure_games, MEMORY_MATCH_ID  # noqa: E402
+from app.services.game_catalog import ensure_games, get_game_by_type  # noqa: E402
 from app.services.reminders import create_reminder  # noqa: E402
+
+# Demo session history length — keep the early-exit threshold in sync.
+DEMO_SESSION_TARGET = 14
 
 DEMO_CAREGIVER_PHONE = "9876543210"
 DEMO_CAREGIVER_EMAIL = "demo@smriti.local"
@@ -44,146 +54,68 @@ DEMO_ELDERLY_PHONE = "9123456789"
 DEMO_ELDERLY_PIN = "2468"
 DEMO_ELDERLY_NAME = "Grandmother Demo"
 
-# 1x1 JPEG for seeded family photo placeholder
-MINI_JPEG = bytes(
-    [
-        0xFF,
-        0xD8,
-        0xFF,
-        0xDB,
-        0x00,
-        0x43,
-        0x00,
-        0x08,
-        0x06,
-        0x06,
-        0x07,
-        0x06,
-        0x05,
-        0x08,
-        0x07,
-        0x07,
-        0x07,
-        0x09,
-        0x09,
-        0x08,
-        0x0A,
-        0x0C,
-        0x14,
-        0x0D,
-        0x0C,
-        0x0B,
-        0x0B,
-        0x0C,
-        0x19,
-        0x12,
-        0x13,
-        0x0F,
-        0x14,
-        0x1D,
-        0x1A,
-        0x1F,
-        0x1E,
-        0x1D,
-        0x1A,
-        0x1C,
-        0x1C,
-        0x20,
-        0x24,
-        0x2E,
-        0x27,
-        0x20,
-        0x22,
-        0x2C,
-        0x23,
-        0x1C,
-        0x1C,
-        0x28,
-        0x37,
-        0x29,
-        0x2C,
-        0x30,
-        0x31,
-        0x34,
-        0x34,
-        0x34,
-        0x1F,
-        0x27,
-        0x39,
-        0x3D,
-        0x30,
-        0x31,
-        0x2F,
-        0xFF,
-        0xC0,
-        0x00,
-        0x0B,
-        0x08,
-        0x00,
-        0x01,
-        0x00,
-        0x01,
-        0x01,
-        0x01,
-        0x11,
-        0x00,
-        0xFF,
-        0xC4,
-        0x00,
-        0x14,
-        0x00,
-        0x01,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x08,
-        0xFF,
-        0xC4,
-        0x00,
-        0x14,
-        0x10,
-        0x01,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0x00,
-        0xFF,
-        0xDA,
-        0x00,
-        0x08,
-        0x01,
-        0x01,
-        0x00,
-        0x00,
-        0x3F,
-        0x00,
-        0x37,
-        0xFF,
-        0xD9,
-    ]
+DEMO_MEMORY_SOURCE = (
+    REPO_ROOT
+    / "apps"
+    / "elderly-app"
+    / "public"
+    / "assets"
+    / "memories"
+    / "assam_gathering.jpg"
 )
+DEMO_MEMORY_FILENAME = "demo-assam-gathering.jpg"
+DEMO_MEMORY_MEDIA_TYPE = "image/jpeg"
+JPEG_MAGIC = b"\xff\xd8\xff"
+
+
+def _upload_path_for_media_url(media_url: str) -> Path:
+    """Map `/uploads/...` to a file under ``settings.upload_dir``."""
+    relative = media_url.lstrip("/")
+    if relative.startswith("uploads/"):
+        relative = relative[len("uploads/") :]
+    return Path(settings.upload_dir) / relative
+
+
+def _drop_missing_memory_files(db, user: User) -> None:
+    """Delete judge-demo memory rows whose files are not on disk.
+
+    Leftover ``demo-family.jpg`` rows 404 in the dashboard. Do not recreate
+    them. Rows whose files exist (e.g. ``demo-assam-gathering.jpg``) stay.
+    """
+    rows = db.query(MemoryItem).filter(MemoryItem.user_id == user.id).all()
+    removed = False
+    for row in rows:
+        if not _upload_path_for_media_url(row.media_url).is_file():
+            db.delete(row)
+            removed = True
+    if removed:
+        db.commit()
+
+
+def _load_demo_memory_image() -> bytes:
+    """Load and fully decode the tracked JPEG before touching judge data."""
+    try:
+        content = DEMO_MEMORY_SOURCE.read_bytes()
+    except OSError as exc:
+        raise RuntimeError(
+            f"Judge demo image is missing or unreadable: {DEMO_MEMORY_SOURCE}"
+        ) from exc
+    if DEMO_MEMORY_SOURCE.suffix.lower() not in {".jpg", ".jpeg"}:
+        raise RuntimeError("Judge demo image must have a JPEG file extension")
+    if not content.startswith(JPEG_MAGIC):
+        raise RuntimeError("Judge demo image does not contain JPEG bytes")
+    try:
+        with Image.open(BytesIO(content)) as image:
+            image_format = image.format
+            dimensions = image.size
+            image.verify()
+    except (OSError, UnidentifiedImageError) as exc:
+        raise RuntimeError("Judge demo image cannot be decoded") from exc
+    if image_format != "JPEG":
+        raise RuntimeError("Judge demo image extension and decoded format disagree")
+    if dimensions[0] < 1 or dimensions[1] < 1:
+        raise RuntimeError("Judge demo image has invalid dimensions")
+    return content
 
 
 def _ensure_caregiver(db) -> Caregiver:
@@ -295,12 +227,29 @@ def _seed_reminders(db, user: User, caregiver: Caregiver) -> None:
 
 
 def _seed_sessions(db, user: User) -> None:
+    """Insert demo sessions using the *persisted* catalog row for memory_match.
+
+    Fresh PostgreSQL databases receive four legacy game UUIDs from Alembic
+    ``0001_initial``. ``ensure_games`` only inserts missing *types*, so the
+    canonical ``MEMORY_MATCH_ID`` constant may never appear in ``games``.
+    Sessions must therefore resolve ``game_id`` from the row that actually
+    exists after catalog ensure — not from the Python constant alone.
+    """
     ensure_games(db)
+    memory_match = get_game_by_type(db, "memory_match")
+    if memory_match is None:
+        raise RuntimeError(
+            "Game catalog is missing memory_match after ensure_games; "
+            "cannot seed demo sessions"
+        )
+    game_id = memory_match.id
+
     existing = db.query(GameSession).filter(GameSession.user_id == user.id).count()
-    if existing >= 10:
+    if existing >= DEMO_SESSION_TARGET:
         return
     now = datetime.now(timezone.utc)
     accuracies = [72, 78, 80, 76, 82, 85, 79, 88, 84, 90, 83, 87, 81, 86]
+    assert len(accuracies) == DEMO_SESSION_TARGET
     for day_offset, accuracy in enumerate(accuracies):
         played_at = now - timedelta(days=len(accuracies) - day_offset - 1)
         client_id = uuid.uuid5(user.id, f"demo-session-{day_offset}")
@@ -312,7 +261,7 @@ def _seed_sessions(db, user: User) -> None:
             continue
         session = GameSession(
             user_id=user.id,
-            game_id=MEMORY_MATCH_ID,
+            game_id=game_id,
             difficulty=min(5, 2 + day_offset // 4),
             accuracy=Decimal(str(accuracy)),
             reaction_time_ms=1800 + day_offset * 40,
@@ -329,26 +278,32 @@ def _seed_sessions(db, user: User) -> None:
 
 
 def _seed_memory_photo(db, user: User, caregiver: Caregiver) -> None:
+    _drop_missing_memory_files(db, user)
+    content = _load_demo_memory_image()
+    media_url = f"/uploads/memories/{user.id}/{DEMO_MEMORY_FILENAME}"
     existing = (
         db.query(MemoryItem)
-        .filter(MemoryItem.user_id == user.id, MemoryItem.category == "family")
+        .filter(MemoryItem.user_id == user.id, MemoryItem.media_url == media_url)
         .first()
     )
-    if existing is not None:
-        return
-    from app.core.config import settings  # noqa: E402
 
     upload_dir = Path(settings.upload_dir) / "memories" / str(user.id)
     upload_dir.mkdir(parents=True, exist_ok=True)
-    filename = "demo-family.jpg"
-    path = upload_dir / filename
-    path.write_bytes(MINI_JPEG)
-    media_url = f"/uploads/memories/{user.id}/{filename}"
+    path = upload_dir / DEMO_MEMORY_FILENAME
+    if not path.is_file() or path.read_bytes() != content:
+        path.write_bytes(content)
+
+    if existing is not None:
+        if existing.media_type != DEMO_MEMORY_MEDIA_TYPE:
+            existing.media_type = DEMO_MEMORY_MEDIA_TYPE
+            db.commit()
+        return
+
     item = MemoryItem(
         user_id=user.id,
         uploaded_by_caregiver_id=caregiver.id,
         media_url=media_url,
-        media_type="image/jpeg",
+        media_type=DEMO_MEMORY_MEDIA_TYPE,
         category="family",
         title={"en": "Family at the tea garden", "as": "চাহ বাগিছাত পৰিয়াল"},
         description="A quiet afternoon together.",
@@ -364,14 +319,31 @@ def _seed_memory_photo(db, user: User, caregiver: Caregiver) -> None:
     db.commit()
 
 
+def seed_judge_demo(db) -> None:
+    """Run the full judge demo seed against an open SQLAlchemy session.
+
+    Order is intentional:
+
+    1. Ensure the seven-game catalog (and any missing types) is persisted.
+    2. Create caregiver / elderly / link.
+    3. Seed reminders, then sessions that FK to catalog rows, then memory photo.
+
+    Repeated runs are idempotent: existing judge accounts, links, reminders,
+    catalog rows, and demo sessions are left in place. Credentials are not
+    reset on a second run — the documented password and PIN keep working.
+    """
+    ensure_games(db)
+    caregiver = _ensure_caregiver(db)
+    user = _ensure_elderly(db, caregiver)
+    _seed_reminders(db, user, caregiver)
+    _seed_sessions(db, user)
+    _seed_memory_photo(db, user, caregiver)
+
+
 def main() -> None:
     db = SessionLocal()
     try:
-        caregiver = _ensure_caregiver(db)
-        user = _ensure_elderly(db, caregiver)
-        _seed_reminders(db, user, caregiver)
-        _seed_sessions(db, user)
-        _seed_memory_photo(db, user, caregiver)
+        seed_judge_demo(db)
     finally:
         db.close()
 

@@ -1,52 +1,85 @@
-import { Link } from "react-router-dom";
-
 import { Chrome } from "../components/Chrome";
+import { CulturalIcon } from "../components/CulturalIcon";
 import { GameSprite } from "../components/GameSprite";
 import { Instruction } from "../components/game/Instruction";
+import { SeasonChip } from "../components/SeasonChip";
+import { Tile } from "../components/Tile";
 import { useI18n } from "../context/LanguageContext";
-import type { MessageKey } from "../i18n";
-import { GAME_ASSETS, MEMORY_ICONS } from "../data/gameAssets";
-import { useSpeakOnMount } from "../voice/CompanionVoice";
+import { GAME_CATALOG, type GameMeta } from "../data/gameCatalog";
+import { useDoneToday } from "../hooks/useDoneToday";
 
-const games: {
-  to: string;
-  key: MessageKey;
-  hint: MessageKey;
-  sheet: string;
-  index: number;
-  count: number;
-}[] = [
-  { to: "/games/memory-match", key: "memoryMatch", hint: "memoryHint", sheet: GAME_ASSETS.memorySheet, index: 3, count: MEMORY_ICONS.length },
-  { to: "/games/attention-reaction", key: "attention", hint: "attentionHint", sheet: GAME_ASSETS.attentionSheet, index: 1, count: 5 },
-  { to: "/games/sequencing", key: "sequencing", hint: "sequenceHint", sheet: GAME_ASSETS.sequencingSheet, index: 0, count: 5 },
-  { to: "/games/picture-naming", key: "pictureNaming", hint: "namingHint", sheet: GAME_ASSETS.namingSheet, index: 2, count: 6 },
-  { to: "/games/arithmetic", key: "simpleArithmetic", hint: "arithmeticHint", sheet: GAME_ASSETS.attentionSheet, index: 2, count: 5 },
-  { to: "/games/path-maze", key: "pathMaze", hint: "pathMazeHint", sheet: GAME_ASSETS.grandfather, index: 0, count: 1 },
-  { to: "/games/face-recall", key: "faceRecall", hint: "faceRecallHint", sheet: GAME_ASSETS.grandmother, index: 0, count: 1 },
-];
+const GAME_TYPES = GAME_CATALOG.map((game) => game.type);
 
+function Art({ game }: { game: GameMeta }) {
+  if (game.art.kind === "image") {
+    return <img src={game.art.src} alt="" className="h-16 w-16 rounded-control object-cover" loading="lazy" />;
+  }
+  if (game.art.kind === "svg") {
+    return (
+      <span className="flex h-16 w-16 items-center justify-center rounded-control bg-olive-surface">
+        <CulturalIcon id={game.art.id} className="h-12 w-12" />
+      </span>
+    );
+  }
+  return (
+    <span className="flex h-16 w-16 items-center justify-center rounded-control bg-olive-surface">
+      <GameSprite src={game.art.src} index={game.art.index} count={game.art.count} className="h-12 w-12" />
+    </span>
+  );
+}
+
+function DoneTick({ label }: { label: string }) {
+  return (
+    <span
+      className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-olive-primary text-white"
+      role="img"
+      aria-label={label}
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M20 6L9 17l-5-5" />
+      </svg>
+    </span>
+  );
+}
+
+/**
+ * 2-column grid of icon+label tiles — elders scan grids faster than lists when
+ * icons are large. Framed as helping Dadu/Dadi through the day; a tile shows a
+ * quiet tick once that activity is done today (never a score).
+ */
 export function GameSelect() {
   const { tx } = useI18n();
-  useSpeakOnMount("chooseActivity", 700);
+  const done = useDoneToday(GAME_TYPES);
 
   return (
     <main>
       <Chrome backTo="/" />
-      <Instruction>{tx("chooseActivity")}</Instruction>
-      <div className="space-y-3">
-        {games.map((game) => (
-          <Link key={game.to} to={game.to} className="pressable table-tile flex min-h-[112px] items-center gap-4 px-4">
-            {game.count === 1 ? (
-              <img src={game.sheet} alt="" className="h-[4.5rem] w-[4.5rem] shrink-0 rounded-xl object-cover" />
-            ) : (
-              <GameSprite src={game.sheet} index={game.index} count={game.count} className="h-[4.5rem] w-[4.5rem] shrink-0" />
-            )}
-            <span>
-              <span className="block text-button-label">{tx(game.key)}</span>
-              <span className="mt-1 block text-body text-mist-blue">{tx(game.hint)}</span>
-            </span>
-          </Link>
-        ))}
+      <Instruction>{tx("gamesNarrative")}</Instruction>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-caption text-warm-muted">{tx("chooseActivity")}</p>
+        <SeasonChip />
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        {GAME_CATALOG.map((game) => {
+          const isDone = done.has(game.type);
+          return (
+            <Tile
+              key={game.path}
+              to={game.path}
+              className={`relative min-h-[136px] min-w-0 overflow-hidden flex-col !items-start justify-between gap-3 py-4 ${
+                isDone ? "tile-done pr-10" : ""
+              }`}
+              ariaLabel={`${tx(game.nameKey)}. ${tx(game.hintKey)}${isDone ? ` ${tx("doneToday")}` : ""}`}
+            >
+              <Art game={game} />
+              <span className="block min-w-0 max-w-full break-words text-button-label leading-tight">
+                {tx(game.nameKey)}
+              </span>
+              {isDone ? <DoneTick label={tx("doneToday")} /> : null}
+            </Tile>
+          );
+        })}
       </div>
     </main>
   );

@@ -2,13 +2,15 @@ import { useState } from "react";
 
 import { Chrome } from "../../components/Chrome";
 import { GameCompanion } from "../../components/companion/GameCompanion";
-import { GameSprite } from "../../components/GameSprite";
+import { ItemArt } from "../../components/ItemArt";
 import { Instruction } from "../../components/game/Instruction";
 import { ProgressDots } from "../../components/game/ProgressDots";
 import { LargeButton } from "../../components/LargeButton";
+import { LoadingPulse } from "../../components/LoadingPulse";
 import { useI18n } from "../../context/LanguageContext";
 import type { MessageKey } from "../../i18n";
-import { GAME_ASSETS, NAMING_ICONS, spriteIndex } from "../../data/gameAssets";
+import { itemArt } from "../../data/culturalItems";
+import { NAMING_THEME_LABEL } from "../../games/PictureNaming/items";
 import { useNamingGame } from "../../hooks/useNamingGame";
 import { useCompanionVoice, useSpeakText } from "../../voice/CompanionVoice";
 
@@ -21,10 +23,12 @@ function spokenMatches(transcript: string, key: MessageKey, tx: (k: MessageKey) 
   return said.includes(expected) || expected.includes(said);
 }
 
+/** Picture Naming — themed by weekday: kitchen day, market day, festival day. */
 export function NamingGame() {
   const { tx, language } = useI18n();
-  const { ready, current, index, total, nudge, reveal, choices, choose } = useNamingGame();
-  const { voiceEnabled, listenAvailable, listenOnce } = useCompanionVoice();
+  const { ready, theme, current, index, total, nudge, reveal, choices, feedback, wrongChoice, choose } =
+    useNamingGame();
+  const { voiceEnabled, listenAvailable, listenOnce, isListening, stopListening } = useCompanionVoice();
   const [voiceNudge, setVoiceNudge] = useState("");
   useSpeakText(voiceNudge || nudge, ready);
 
@@ -32,40 +36,48 @@ export function NamingGame() {
     return (
       <main>
         <Chrome backTo="/games" />
-        <div className="gamosa-line gamosa-draw mb-6" />
-        <p className="text-body-lg text-mist-blue">{tx("gettingReady")}</p>
+        <LoadingPulse message={tx("gettingReady")} />
       </main>
     );
   }
 
-  const iconIndex = spriteIndex(NAMING_ICONS, current.show);
   const showVoiceButton = voiceEnabled && listenAvailable && language === "en";
+  const twoColumns = choices.length >= 4;
 
   return (
-    <main className="page-enter game-scene-naming">
+    <main className="game-scene-naming">
       <Chrome backTo="/games" />
       <Instruction>{voiceNudge || nudge}</Instruction>
+      <p className="mb-2 text-caption font-semibold text-olive-primary">{tx(NAMING_THEME_LABEL[theme])}</p>
       <ProgressDots total={total} filled={index} />
       <div
-        className={`photo-plate mb-8 flex items-center justify-center transition-opacity duration-300 ${reveal ? "opacity-100" : "opacity-0"}`}
+        className={`mb-6 flex items-center justify-center rounded-card bg-surface-2 px-6 py-8 shadow-card transition-opacity duration-300 ${
+          reveal ? "opacity-100" : "opacity-0"
+        } ${feedback === "correct" ? "glow-correct" : ""}`}
       >
-        <GameSprite
-          src={GAME_ASSETS.namingSheet}
-          index={iconIndex}
-          count={NAMING_ICONS.length}
-          className="h-32 w-32"
-        />
+        <ItemArt art={itemArt(current.show)} className="h-32 w-32" />
       </div>
-      <div className="space-y-4">
+      <div className={twoColumns ? "grid grid-cols-2 gap-3" : "space-y-3"}>
         {choices.map((choice) => (
-          <LargeButton key={choice} tone="quiet" onClick={() => choose(choice)}>
+          <LargeButton
+            key={choice}
+            tone="quiet"
+            className={`min-h-target ${wrongChoice === choice ? "nudge-wrong" : ""}`}
+            onClick={() => choose(choice)}
+          >
             {tx(choice)}
           </LargeButton>
         ))}
-        {showVoiceButton ? (
+      </div>
+      {showVoiceButton ? (
+        <div className="mt-4">
           <LargeButton
-            tone="quiet"
+            tone="secondary"
             onClick={() => {
+              if (isListening) {
+                stopListening();
+                return;
+              }
               setVoiceNudge("");
               void listenOnce().then((said) => {
                 if (!said) {
@@ -80,13 +92,13 @@ export function NamingGame() {
               });
             }}
           >
-            {tx("namingSpeak")}
+            {isListening ? tx("listeningNow") : tx("namingSpeak")}
           </LargeButton>
-        ) : null}
-        {language === "as" && voiceEnabled ? (
-          <p className="text-body text-mist-blue">{tx("voiceListenEnglishNote")}</p>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
+      {language === "as" && voiceEnabled && listenAvailable ? (
+        <p className="mt-4 text-caption text-warm-muted">{tx("voiceListenEnglishNote")}</p>
+      ) : null}
       <GameCompanion />
     </main>
   );

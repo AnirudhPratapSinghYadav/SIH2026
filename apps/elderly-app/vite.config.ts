@@ -8,23 +8,51 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: [
-        "manifest.json",
-        "icons/icon.svg",
-        "assets/games/*.png",
-        "content-packs/assamese/cultural-media.json",
-        "content-packs/english/cultural-media.json",
-        "content-packs/manipuri/cultural-media.json",
-      ],
+      includeManifestIcons: false,
+      // Installable PWA (Add to Home Screen). Keep `id: "/"` —
+      // scripts/verify-pwa-build.mjs asserts it.
       manifest: {
+        id: "/",
         name: "Smriti",
         short_name: "Smriti",
+        description:
+          "Cognitive games, gentle reminders and family memories for elderly people living with dementia or MCI, in Assamese and English.",
         start_url: "/",
+        scope: "/",
         display: "standalone",
+        display_override: ["standalone", "minimal-ui"],
+        orientation: "portrait",
         background_color: "#FBF9F4",
         theme_color: "#A8342A",
         lang: "en",
+        dir: "ltr",
+        categories: ["health", "medical", "education"],
+        prefer_related_applications: false,
         icons: [
+          {
+            src: "/icons/icon-192.png",
+            sizes: "192x192",
+            type: "image/png",
+            purpose: "any",
+          },
+          {
+            src: "/icons/icon-512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "any",
+          },
+          {
+            src: "/icons/icon-192-maskable.png",
+            sizes: "192x192",
+            type: "image/png",
+            purpose: "maskable",
+          },
+          {
+            src: "/icons/icon-512-maskable.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "maskable",
+          },
           {
             src: "/icons/icon.svg",
             sizes: "any",
@@ -35,14 +63,14 @@ export default defineConfig({
       },
       workbox: {
         navigateFallback: "/index.html",
-        globPatterns: ["**/*.{js,css,html,svg,png,ico,json,woff2}"],
+        globPatterns: ["**/*.{js,css,html,svg,png,jpg,jpeg,ico,json,woff2}"],
         runtimeCaching: [
           {
             urlPattern: ({ url }) =>
               url.pathname.startsWith("/uploads/") || url.pathname.startsWith("/media/"),
             handler: "CacheFirst",
             options: {
-              cacheName: "smriti-family-photos",
+              cacheName: "smriti-family-photos-v2",
               expiration: { maxEntries: 48, maxAgeSeconds: 60 * 60 * 24 * 30 },
             },
           },
@@ -76,5 +104,6 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    setupFiles: ["./src/test/setup.ts"],
   },
 });

@@ -22,11 +22,18 @@ export function apiFileOrigin(): string {
 }
 
 export function resolveMediaUrl(mediaUrl: string): string {
-  if (mediaUrl.startsWith("http://") || mediaUrl.startsWith("https://")) {
-    return mediaUrl;
+  if (!mediaUrl) {
+    return "";
+  }
+  if (/^https?:\/\//i.test(mediaUrl)) {
+    return mediaUrl.replace(/^(https?:\/\/[^/]+)\/api\/v1(\/uploads\/)/i, "$1$2");
   }
   const origin = apiFileOrigin();
-  return `${origin}${mediaUrl.startsWith("/") ? mediaUrl : `/${mediaUrl}`}`;
+  const normalized = mediaUrl.startsWith("/") ? mediaUrl : `/${mediaUrl}`;
+  if (normalized.startsWith("/api/v1/uploads/")) {
+    return `${origin}${normalized.slice("/api/v1".length)}`;
+  }
+  return `${origin}${normalized}`;
 }
 
 export async function loadFamilyMemories(): Promise<ApiMemoryItem[]> {
@@ -38,10 +45,12 @@ export async function loadFamilyMemories(): Promise<ApiMemoryItem[]> {
   if (!token || !navigator.onLine) {
     return readCachedFamilyMemories(userId);
   }
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), 6000);
   try {
     const response = await fetch(
       `${API_BASE}/memory-items?user_id=${userId}&category=family`,
-      { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } },
+      { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, signal: controller.signal },
     );
     if (!response.ok) {
       return readCachedFamilyMemories(userId);
@@ -51,5 +60,7 @@ export async function loadFamilyMemories(): Promise<ApiMemoryItem[]> {
     return items;
   } catch {
     return readCachedFamilyMemories(userId);
+  } finally {
+    globalThis.clearTimeout(timer);
   }
 }

@@ -1,63 +1,99 @@
-import { Chrome } from "../components/Chrome";
-import { LargeButton } from "../components/LargeButton";
-import { Motif } from "../components/Motif";
-import { useI18n } from "../context/LanguageContext";
-import { useReminders } from "../hooks/useReminders";
-import { useSpeakOnMount, useSpeakText } from "../voice/CompanionVoice";
+import { motion, useReducedMotion } from "framer-motion";
 
-function motifFor(type: string) {
-  return type === "hydration" || type === "water" ? ("river" as const) : ("tea" as const);
-}
+import { Chrome } from "../components/Chrome";
+import { EmptyState } from "../components/EmptyState";
+import { BellIcon, CheckIcon } from "../components/icons";
+import { LoadingPulse } from "../components/LoadingPulse";
+import { useI18n } from "../context/LanguageContext";
+import { useNow } from "../hooks/useNow";
+import { useReminders } from "../hooks/useReminders";
+import { vibrate } from "../hooks/useFeedback";
+import { formatWhen } from "../lib/relativeDate";
 
 export function Reminders() {
-  const { tx } = useI18n();
-  const { items, loading, markDone, refresh } = useReminders();
-  const nextTitle = items.find((item) => item.done === 0)?.title ?? "";
+  const { tx, language } = useI18n();
+  const { items, loading, markDone } = useReminders();
+  const { now } = useNow(language);
+  const reduce = useReducedMotion();
 
-  useSpeakOnMount("reminders", 600);
-  useSpeakText(nextTitle, !loading && Boolean(nextTitle), 1200);
+  const pending = items.filter((item) => !item.done);
+  const done = items.filter((item) => item.done);
 
   return (
     <main>
       <Chrome backTo="/" />
       <h1 className="font-display text-h1">{tx("reminders")}</h1>
-      {!loading ? (
-        <div className="mt-4">
-          <LargeButton tone="quiet" onClick={() => void refresh()}>
-            {tx("refreshNow")}
-          </LargeButton>
-        </div>
-      ) : null}
       {loading ? (
-        <p className="mt-6 text-body-lg text-mist-blue">{tx("gettingReady")}</p>
+        <LoadingPulse message={tx("gettingReady")} />
       ) : items.length === 0 ? (
-        <p className="mt-6 text-body-lg text-mist-blue">{tx("remindersEmpty")}</p>
+        <div className="mt-4">
+          <EmptyState message={tx("remindersEmpty")} />
+        </div>
       ) : (
-        <div className="mt-6 space-y-4">
-          {items.map((item) => (
-            <article
+        <div className="mt-4 space-y-3">
+          {pending.length === 0 ? (
+            <p className="rounded-control bg-olive-surface px-4 py-3 text-body text-warm-charcoal">
+              {tx("noRemindersToday")}
+            </p>
+          ) : null}
+          {pending.map((item) => {
+            const overdue = new Date(item.scheduledTime).getTime() < now.getTime();
+            return (
+              <motion.article
+                key={item.id}
+                layout={!reduce}
+                className={`rounded-card border-l-[6px] bg-surface-2 px-4 py-4 shadow-card ${
+                  overdue ? "border-amber-gentle" : "border-olive-primary"
+                }`}
+              >
+                <div className="flex items-start gap-3">
+                  <span className={`mt-0.5 shrink-0 ${overdue ? "text-amber-gentle" : "text-olive-primary"}`} aria-hidden="true">
+                    <BellIcon size={28} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="min-w-0 text-button-label leading-tight [overflow-wrap:anywhere]">{item.title}</p>
+                    <p className="mt-1 text-body text-warm-muted">
+                      {formatWhen(item.scheduledTime, language, tx, now)}
+                      {item.recurrenceRule === "daily" || item.recurrenceRule === "weekly" ? (
+                        <span className="ml-2 inline-block rounded-full bg-surface-3 px-2 py-0.5 text-caption text-warm-charcoal">
+                          {tx(item.recurrenceRule === "daily" ? "repeatDaily" : "repeatWeekly")}
+                        </span>
+                      ) : null}
+                    </p>
+                  </div>
+                </div>
+                {/* 72 px, full width, single tap — acknowledging is not destructive, no confirm */}
+                <button
+                  type="button"
+                  className="pressable mt-4 flex min-h-target w-full items-center justify-center gap-3 rounded-control bg-olive-primary px-4 text-button-label text-white shadow-button"
+                  onClick={() => {
+                    vibrate(30);
+                    void markDone(item.id);
+                  }}
+                >
+                  <CheckIcon size={26} />
+                  {tx("markDone")}
+                </button>
+              </motion.article>
+            );
+          })}
+
+          {done.map((item) => (
+            <motion.article
               key={item.id}
-              className={`px-5 py-5 ${
-                item.done ? "table-tile" : "rounded-3xl border-l-8 border-marigold bg-white"
-              }`}
+              layout={!reduce}
+              className="flex items-center gap-3 rounded-card bg-surface-2/70 px-4 py-3"
             >
-              <div className="flex items-start gap-4">
-                <Motif id={motifFor(item.type)} className="h-16 w-16 shrink-0" />
-                <div>
-                  <p className="text-button-label">{item.title}</p>
-                  <p className="mt-1 text-body text-mist-blue">{item.timeLabel}</p>
-                </div>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gamosa-red text-white" aria-hidden="true">
+                <CheckIcon size={18} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-body text-warm-muted line-through">{item.title}</p>
+                <p className="text-caption text-warm-muted">
+                  {formatWhen(item.lastAcknowledgedAt ?? item.scheduledTime, language, tx, now)} · {tx("markedDone")}
+                </p>
               </div>
-              {item.done ? (
-                <p className="mt-4 text-body-lg text-tea-garden">{tx("markedDone")}</p>
-              ) : (
-                <div className="mt-4">
-                  <LargeButton tone="secondary" onClick={() => void markDone(item.id)}>
-                    {tx("markDone")}
-                  </LargeButton>
-                </div>
-              )}
-            </article>
+            </motion.article>
           ))}
         </div>
       )}

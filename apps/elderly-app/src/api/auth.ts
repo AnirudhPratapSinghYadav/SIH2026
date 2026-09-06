@@ -1,8 +1,6 @@
 import { readAccessToken as readStoredToken, readPairedFlag, readUserId } from "../lib/authStorage";
-import { readApiError } from "../lib/apiErrors";
-import { normalizePhone } from "../lib/phone";
 
-export const API_BASE = import.meta.env.VITE_API_URL ?? "http://localhost:8000/api/v1";
+export const API_BASE = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000/api/v1";
 
 export type ElderlyLoginOk = {
   ok: true;
@@ -13,11 +11,40 @@ export type ElderlyLoginOk = {
 
 export type ElderlyLoginFail = {
   ok: false;
-  reason: "pin" | "rejected" | "offline_unpaired";
-  message?: string;
+  reason: "pin" | "phone" | "rejected" | "offline_unpaired" | "network" | "no_token";
+  message: string;
 };
 
+export function loginFailMessageKey(
+  reason: ElderlyLoginFail["reason"],
+): "loginPinShort" | "loginPhoneInvalid" | "loginCannotReach" | "loginNoSession" | "pinRetry" {
+  if (reason === "pin") {
+    return "loginPinShort";
+  }
+  if (reason === "phone") {
+    return "loginPhoneInvalid";
+  }
+  if (reason === "network") {
+    return "loginCannotReach";
+  }
+  if (reason === "no_token") {
+    return "loginNoSession";
+  }
+  return "pinRetry";
+}
+
 export type ElderlyLoginResult = ElderlyLoginOk | ElderlyLoginFail;
+
+function normalizePhone(value: string): string {
+  const digits = value.trim().replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("91")) {
+    return digits.slice(2);
+  }
+  if (digits.length === 11 && digits.startsWith("0")) {
+    return digits.slice(1);
+  }
+  return digits;
+}
 
 function parseAccessToken(data: unknown): string | undefined {
   if (typeof data !== "object" || data === null) {
@@ -28,6 +55,21 @@ function parseAccessToken(data: unknown): string | undefined {
   }
   const token = data.access_token;
   return typeof token === "string" ? token : undefined;
+}
+
+async function readApiMessage(response: Response): Promise<string> {
+  try {
+    const body = (await response.json()) as { error?: { message?: string } };
+    if (body.error?.message) {
+      return body.error.message;
+    }
+  } catch {
+    // ignore
+  }
+  if (response.status === 429) {
+    return "Too many attempts. Restart the API or wait 15 minutes.";
+  }
+  return "Phone or PIN is not correct.";
 }
 
 async function readUserIdFromMe(token: string): Promise<string | undefined> {
@@ -53,22 +95,22 @@ export async function elderlyLogin(phone: string, pin: string): Promise<ElderlyL
     return { ok: false, reason: "pin", message: "PIN must be four digits." };
   }
   const normalizedPhone = normalizePhone(phone);
-  if (!normalizedPhone || normalizedPhone.length < 10) {
-    return { ok: false, reason: "pin", message: "Enter a valid 10-digit phone number." };
+  if (normalizedPhone.length < 10) {
+    return { ok: false, reason: "phone", message: "Enter a valid 10-digit phone number." };
   }
   try {
     const response = await fetch(`${API_BASE}/auth/user/login`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ phone: normalizedPhone, pin }),
     });
     if (!response.ok) {
-      return { ok: false, reason: "rejected", message: await readApiError(response) };
+      return { ok: false, reason: "rejected", message: await readApiMessage(response) };
     }
     const data: unknown = await response.json();
     const accessToken = parseAccessToken(data);
     if (!accessToken) {
-      return { ok: false, reason: "rejected", message: "Server did not return a session token." };
+      return { ok: false, reason: "no_token", message: "Server did not return a session token." };
     }
     const userId = await readUserIdFromMe(accessToken);
     return { ok: true, accessToken, userId, offline: false };
@@ -80,8 +122,8 @@ export async function elderlyLogin(phone: string, pin: string): Promise<ElderlyL
     }
     return {
       ok: false,
-      reason: "offline_unpaired",
-      message: "You are offline and this device is not paired yet. Connect to Wi‑Fi first.",
+      reason: "network",
+      message: `Cannot reach API at ${API_BASE}. Is the backend running?`,
     };
   }
 }
