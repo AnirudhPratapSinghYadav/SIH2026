@@ -97,6 +97,7 @@ type CompanionVoiceValue = {
   speakKey: (key: MessageKey) => void;
   speakText: (text: string) => void;
   stopSpeaking: () => void;
+  stopListening: () => void;
   listenOnce: () => Promise<string | null>;
 };
 
@@ -142,7 +143,7 @@ export function CompanionVoiceProvider({ children }: { children: ReactNode }) {
     isSpeaking: webSpeaking,
     isAvailable: speechAvailable,
   } = useSpeech(voiceEnabled);
-  const { listen, isListening, isAvailable: listenAvailable } = useListening(voiceEnabled);
+  const { listen, stop: stopListen, isListening, isAvailable: listenAvailable } = useListening(voiceEnabled);
 
   const voiceEnabledRef = useRef(voiceEnabled);
   const slowRef = useRef(slowVoice);
@@ -248,6 +249,10 @@ export function CompanionVoiceProvider({ children }: { children: ReactNode }) {
     setBhashiniSpeaking(false);
     cancelWebSpeech();
   }, [cancelWebSpeech]);
+
+  const stopListening = useCallback(() => {
+    stopListen();
+  }, [stopListen]);
 
   useEffect(() => () => stopBhashini(), []);
 
@@ -355,6 +360,7 @@ export function CompanionVoiceProvider({ children }: { children: ReactNode }) {
       speakKey,
       speakText,
       stopSpeaking: cancel,
+      stopListening,
       listenOnce,
     }),
     [
@@ -370,6 +376,7 @@ export function CompanionVoiceProvider({ children }: { children: ReactNode }) {
       speakKey,
       speakText,
       cancel,
+      stopListening,
       listenOnce,
     ],
   );
@@ -417,6 +424,10 @@ export function useSpeakOnMount(key: MessageKey, delayMs = 600) {
  */
 export function useSpeakOncePerSession(id: string, text: string, delayMs = 400) {
   const { voiceEnabled, speakText, stopSpeaking } = useCompanionVoice();
+  const speakTextRef = useRef(speakText);
+  const stopSpeakingRef = useRef(stopSpeaking);
+  speakTextRef.current = speakText;
+  stopSpeakingRef.current = stopSpeaking;
 
   useEffect(() => {
     if (!voiceEnabled || !text.trim()) {
@@ -428,19 +439,21 @@ export function useSpeakOncePerSession(id: string, text: string, delayMs = 400) 
     }
     const timer = window.setTimeout(() => {
       window.sessionStorage.setItem(storageKey, "1");
-      speakText(text);
+      speakTextRef.current(text);
     }, delayMs);
     return () => {
       window.clearTimeout(timer);
-      stopSpeaking();
+      stopSpeakingRef.current();
     };
-  }, [delayMs, id, speakText, stopSpeaking, text, voiceEnabled]);
+  }, [delayMs, id, text, voiceEnabled]);
 }
 
 /** Speaks when visible instruction/nudge text changes (pair found, gentle retry, etc.). */
 export function useSpeakText(text: string, enabled = true, delayMs = 350) {
   const { voiceEnabled, speakText } = useCompanionVoice();
   const lastSpokenRef = useRef("");
+  const speakTextRef = useRef(speakText);
+  speakTextRef.current = speakText;
 
   useEffect(() => {
     if (!voiceEnabled || !enabled || !text.trim()) {
@@ -451,10 +464,10 @@ export function useSpeakText(text: string, enabled = true, delayMs = 350) {
     }
     const timer = window.setTimeout(() => {
       lastSpokenRef.current = text;
-      speakText(text);
+      speakTextRef.current(text);
     }, delayMs);
     return () => window.clearTimeout(timer);
-  }, [delayMs, enabled, speakText, text, voiceEnabled]);
+  }, [delayMs, enabled, text, voiceEnabled]);
 }
 
 /** Stops any speech when the screen unmounts (route change). */

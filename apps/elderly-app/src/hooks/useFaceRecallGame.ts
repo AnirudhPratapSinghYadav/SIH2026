@@ -143,22 +143,26 @@ export function useFaceRecallGame() {
       tx("faceDemoAlt3"),
     ];
     const count = faceRecallRoundCount(adaptive.difficulty);
-    void loadFamilyMemories().then((family) => {
-      if (cancelled) return;
-      const built = buildRounds(family, count, language, distractors, tx("familyFallback"));
-      if (built.length > 0) {
-        setRounds(built);
-        setDemoMode(false);
-      } else {
-        setRounds(buildDemoRounds(count, tx));
-        setDemoMode(true);
-      }
-      setIndex(0);
-      setNudge("");
-      errors.current = 0;
-      finished.current = false;
-      setLoading(false);
-    });
+    void loadFamilyMemories()
+      .catch(() => [] as ApiMemoryItem[])
+      .then((family) => {
+        if (cancelled) {
+          return;
+        }
+        const built = buildRounds(family, count, language, distractors, tx("familyFallback"));
+        if (built.length > 0) {
+          setRounds(built);
+          setDemoMode(false);
+        } else {
+          setRounds(buildDemoRounds(count, tx));
+          setDemoMode(true);
+        }
+        setIndex(0);
+        setNudge("");
+        errors.current = 0;
+        finished.current = false;
+        setLoading(false);
+      });
     return () => {
       cancelled = true;
     };

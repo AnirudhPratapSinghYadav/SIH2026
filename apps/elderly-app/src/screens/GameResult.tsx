@@ -62,7 +62,7 @@ function HeroArt({ game }: { game: GameMeta | null }) {
 
 function StatChip({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
   return (
-    <div className="flex min-h-tap flex-col items-center justify-center rounded-control bg-surface-2 px-2 py-3 shadow-card">
+    <div className="flex min-h-tap min-w-0 flex-col items-center justify-center overflow-hidden rounded-control bg-surface-2 px-2 py-3 shadow-card">
       <span className="text-olive-primary" aria-hidden="true">
         {icon}
       </span>

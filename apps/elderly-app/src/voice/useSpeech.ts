@@ -68,6 +68,7 @@ export function useSpeech(enabled: boolean) {
   const [isAvailable] = useState(() => synthAvailable());
   const utterRef = useRef<SpeechSynthesisUtterance | null>(null);
   const enabledRef = useRef(enabled);
+  const genRef = useRef(0);
 
   useEffect(() => {
     enabledRef.current = enabled;
@@ -84,6 +85,7 @@ export function useSpeech(enabled: boolean) {
     window.speechSynthesis.addEventListener("voiceschanged", prime);
     return () => {
       window.speechSynthesis.removeEventListener("voiceschanged", prime);
+      genRef.current += 1;
       window.speechSynthesis.cancel();
       utterRef.current = null;
       setIsSpeaking(false);
@@ -94,6 +96,7 @@ export function useSpeech(enabled: boolean) {
     if (!isAvailable) {
       return;
     }
+    genRef.current += 1;
     window.speechSynthesis.cancel();
     utterRef.current = null;
     setIsSpeaking(false);
@@ -112,6 +115,7 @@ export function useSpeech(enabled: boolean) {
       }
 
       cancel();
+      const gen = genRef.current;
 
       return new Promise<boolean>((resolve) => {
         const utter = new SpeechSynthesisUtterance(text);
@@ -131,21 +135,33 @@ export function useSpeech(enabled: boolean) {
         utter.pitch = options.pitch ?? 1.05;
 
         const finish = (ok: boolean) => {
+          if (gen !== genRef.current) {
+            resolve(false);
+            return;
+          }
           setIsSpeaking(false);
           utterRef.current = null;
           resolve(ok);
         };
 
         utter.onstart = () => {
-          if (enabledRef.current) {
+          if (enabledRef.current && gen === genRef.current) {
             setIsSpeaking(true);
           }
         };
         utter.onend = () => finish(true);
         utter.onerror = () => finish(false);
 
-        utterRef.current = utter;
-        window.speechSynthesis.speak(utter);
+        // Chrome: cancel() then speak() in the same tick can drop the new
+        // utterance and leave the old one running — wait one frame.
+        window.setTimeout(() => {
+          if (gen !== genRef.current || !enabledRef.current) {
+            resolve(false);
+            return;
+          }
+          utterRef.current = utter;
+          window.speechSynthesis.speak(utter);
+        }, 50);
       });
     },
     [cancel, isAvailable],

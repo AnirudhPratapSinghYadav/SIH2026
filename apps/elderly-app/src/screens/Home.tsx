@@ -124,8 +124,13 @@ export function Home() {
             className={`pressable flex min-h-tap-lg w-full items-center justify-center gap-3 rounded-card border-2 border-olive-primary bg-surface-2 px-4 text-button-label text-olive-primary ${
               voice.isListening ? "mic-pulse" : ""
             }`}
-            onClick={() => void voice.listen()}
-            disabled={voice.isListening}
+            onClick={() => {
+              if (voice.isListening) {
+                voice.stop();
+                return;
+              }
+              void voice.listen();
+            }}
           >
             <MicIcon size={26} />
             {voice.isListening ? tx("listeningNow") : tx("tapToSpeak")}

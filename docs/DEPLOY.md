@@ -2,6 +2,23 @@
 
 Teammate product map (problem statement → what we built): [`JUDGE_AND_TEAM.md`](JUDGE_AND_TEAM.md).
 
+## 3-act host flow (do this in order)
+
+You host Vercel + Render yourselves. There is **no APK in this repo** and none is built here.
+
+| Act | What | Where | When |
+|---|---|---|---|
+| **A** | FastAPI + Postgres | Render Blueprint (`render.yaml`) | First |
+| **B** | Two Vite apps | Two Vercel projects (elderly + dashboard) | After the API URL exists |
+| **C** | Install the elderly app | PWA **Add to Home Screen** on the elderly HTTPS URL | After elderly Vercel is live |
+| **D** | Play Store TWA APK | bubblewrap / PWABuilder pointing at that HTTPS URL | **Later** — only after the elderly Vercel URL is known |
+
+**Act D is later.** The APK is a Trusted Web Activity wrapper around the hosted elderly PWA. It does **not** embed FastAPI, does **not** ship `android/`, and cannot be built until `https://<elderly>.vercel.app` exists.
+
+Details for each act are below.
+
+---
+
 ## Host the elderly app on Vercel? **Yes.**
 
 **Yes — put the elderly PWA on Vercel**, and the caregiver dashboard on a **second** Vercel project. Render is for **FastAPI + Postgres only**.
@@ -36,7 +53,7 @@ If Vercel/Render gives you different hostnames, substitute them everywhere they 
 
 ---
 
-## 1. API + Postgres on Render (≈10 min)
+## 1. Act A — API + Postgres on Render (≈10 min)
 
 1. Push the repo to GitHub (`main`).
 2. Render dashboard → **New → Blueprint** → select the repo → Render reads `render.yaml`
@@ -84,7 +101,7 @@ $env:DATABASE_URL = "postgres://smriti:<password>@<host>.singapore-postgres.rend
 
 ---
 
-## 2. Caregiver dashboard on Vercel (≈5 min)
+## 2. Act B — Caregiver dashboard on Vercel (≈5 min)
 
 Vercel → **Add New → Project** → import the GitHub repo.
 
@@ -108,7 +125,7 @@ VITE_ELDERLY_APP_URL=https://smriti-elderly.vercel.app
 Deploy. `vercel.json` already contains the SPA rewrite (`/(.*) → /index.html`), immutable
 caching for `/assets/*`, and `no-cache` for `index.html`.
 
-## 3. Elderly PWA on Vercel (≈5 min)
+## 3. Act B — Elderly PWA on Vercel (≈5 min)
 
 Same flow, second project:
 
@@ -161,9 +178,9 @@ Already seeded at boot (step 1). Credentials:
 
 ---
 
-## 6. Install as PWA (Add to Home Screen)
+## 6. Act C — Install as PWA (Add to Home Screen)
 
-There is **no APK**. Judges and family install the elderly app from the live HTTPS URL.
+There is **no APK in this step**. Judges and family install the elderly app from the live HTTPS URL.
 
 After `https://smriti-elderly.vercel.app` is live:
 
@@ -174,6 +191,17 @@ The installable manifest already has `id`, `name`, `short_name`, `start_url`, `s
 `display: standalone`, portrait orientation, colours, and 192/512 `any` + `maskable` icons.
 `vercel.json` serves `sw.js` and `manifest.webmanifest` with `no-cache`. A Vercel redeploy
 updates the installed PWA on the next visit (service worker `autoUpdate`).
+
+---
+
+## 6b. Act D (later) — Play Store TWA APK
+
+Do this **only after** the elderly Vercel URL is known and HTTPS.
+
+1. Confirm `https://smriti-elderly.vercel.app` (or your real hostname) opens, `manifest.webmanifest` and `sw.js` return 200, and Chrome shows the app as installable.
+2. Build a Trusted Web Activity with **bubblewrap** or **PWABuilder**, pointing at that HTTPS URL as `start_url` / launch URL.
+3. The APK is a thin Chrome wrapper. It does **not** embed FastAPI, Postgres, or the Render API. The phone still talks to Render over HTTPS.
+4. Do **not** recreate `android/` in this repo until that URL is final. Digital Asset Links (`/.well-known/assetlinks.json`) go on the **elderly Vercel origin**, not on Render.
 
 ---
 

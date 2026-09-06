@@ -53,7 +53,7 @@ Caregiver only: `VITE_ELDERLY_APP_URL=http://localhost:5173` (Story Mode CTA).
 
 ## What works offline / what needs network
 
-Verified from Dexie + outbox + `syncCycle` + unit tests (`gameSessionSave` offline queue, reminder ack isolation). This pass also hit a local API: `GET /health` 200, elderly `POST /auth/user/login` with the demo PIN returned a token, `GET /voice/status` 200 (`bhashini_assamese_tts` true — keys present locally; Assamese audio was **not** listened to). **Not** a live airplane-mode device demo.
+Verified from Dexie + outbox + `syncCycle` + unit tests (`gameSessionSave`, reminder ack isolation). **Not** a live airplane-mode device demo in this pass. Local API was not running when this was written.
 
 | Works without network (after a first online visit / login) | Needs network |
 |---|---|

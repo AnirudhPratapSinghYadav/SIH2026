@@ -31,7 +31,7 @@ export function matchVoiceCommand(transcript: string): string | null {
 
 export function useVoiceCommands() {
   const navigate = useNavigate();
-  const { listenOnce, listenAvailable, voiceEnabled, isListening } = useCompanionVoice();
+  const { listenOnce, listenAvailable, voiceEnabled, isListening, stopListening } = useCompanionVoice();
   const [lastResult, setLastResult] = useState<"ok" | "miss" | null>(null);
 
   const listen = useCallback(async () => {
@@ -52,5 +52,6 @@ export function useVoiceCommands() {
     isListening,
     lastResult,
     listen,
+    stop: stopListening,
   };
 }

@@ -45,10 +45,12 @@ export async function loadFamilyMemories(): Promise<ApiMemoryItem[]> {
   if (!token || !navigator.onLine) {
     return readCachedFamilyMemories(userId);
   }
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), 6000);
   try {
     const response = await fetch(
       `${API_BASE}/memory-items?user_id=${userId}&category=family`,
-      { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } },
+      { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, signal: controller.signal },
     );
     if (!response.ok) {
       return readCachedFamilyMemories(userId);
@@ -58,5 +60,7 @@ export async function loadFamilyMemories(): Promise<ApiMemoryItem[]> {
     return items;
   } catch {
     return readCachedFamilyMemories(userId);
+  } finally {
+    globalThis.clearTimeout(timer);
   }
 }

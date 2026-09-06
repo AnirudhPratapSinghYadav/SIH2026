@@ -28,7 +28,7 @@ export function NamingGame() {
   const { tx, language } = useI18n();
   const { ready, theme, current, index, total, nudge, reveal, choices, feedback, wrongChoice, choose } =
     useNamingGame();
-  const { voiceEnabled, listenAvailable, listenOnce, isListening } = useCompanionVoice();
+  const { voiceEnabled, listenAvailable, listenOnce, isListening, stopListening } = useCompanionVoice();
   const [voiceNudge, setVoiceNudge] = useState("");
   useSpeakText(voiceNudge || nudge, ready);
 
@@ -73,8 +73,11 @@ export function NamingGame() {
         <div className="mt-4">
           <LargeButton
             tone="secondary"
-            disabled={isListening}
             onClick={() => {
+              if (isListening) {
+                stopListening();
+                return;
+              }
               setVoiceNudge("");
               void listenOnce().then((said) => {
                 if (!said) {

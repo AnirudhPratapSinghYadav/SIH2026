@@ -95,8 +95,13 @@ export function useMemoryMatch() {
         url: resolveMediaUrl(item.media_url),
         label: item.title[language] ?? item.title.en ?? item.title.as ?? tx("familyFallback"),
       }));
-      setPhotoMode(photos.length > 0);
-      setCards(dealMemoryCardsMixed(adaptive.pairCount, MOTIFS, photos));
+      try {
+        setPhotoMode(photos.length > 0);
+        setCards(dealMemoryCardsMixed(adaptive.pairCount, MOTIFS, photos));
+      } catch {
+        setPhotoMode(false);
+        setCards(dealMemoryCardsMixed(adaptive.pairCount, MOTIFS, []));
+      }
       setOpen([]);
       setMatched([]);
       setNudge("");

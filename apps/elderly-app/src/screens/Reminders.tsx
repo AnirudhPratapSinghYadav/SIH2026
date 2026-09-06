@@ -51,7 +51,7 @@ export function Reminders() {
                     <BellIcon size={28} />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-button-label leading-tight">{item.title}</p>
+                    <p className="min-w-0 text-button-label leading-tight [overflow-wrap:anywhere]">{item.title}</p>
                     <p className="mt-1 text-body text-warm-muted">
                       {formatWhen(item.scheduledTime, language, tx, now)}
                       {item.recurrenceRule === "daily" || item.recurrenceRule === "weekly" ? (

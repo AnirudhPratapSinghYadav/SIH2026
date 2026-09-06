@@ -38,9 +38,19 @@ export function useListening(enabled: boolean) {
   }, [enabled]);
 
   useEffect(() => {
-    return () => {
-      recognitionRef.current?.abort();
+    const onHide = () => {
+      try {
+        recognitionRef.current?.abort();
+      } catch {
+        // ignore
+      }
       recognitionRef.current = null;
+      setIsListening(false);
+    };
+    window.addEventListener("pagehide", onHide);
+    return () => {
+      window.removeEventListener("pagehide", onHide);
+      onHide();
     };
   }, []);
 
