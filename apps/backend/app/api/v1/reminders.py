@@ -152,4 +152,6 @@ def ack_reminder(
     return ReminderAckResponse(
         id=reminder.id,
         last_acknowledged_at=reminder.last_acknowledged_at,  # type: ignore[arg-type]
+        scheduled_time=reminder.scheduled_time,
+        recurrence_rule=reminder.recurrence_rule,
     )

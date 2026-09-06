@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { loadMemories, uploadMemory } from "../api/memories";
+import { loadMemories, mediaUrl, uploadMemory } from "../api/memories";
 import { PATIENT_CHANGE_EVENT } from "../api/patients";
 import { CaregiverDataError } from "../components/CaregiverDataError";
 import { PageHeader } from "../components/PageHeader";
@@ -197,7 +197,7 @@ export function Memories() {
                 {item.mediaUrl ? (
                   <div className="aspect-[4/3] w-full bg-sand/30">
                     <img
-                      src={item.mediaUrl}
+                      src={mediaUrl(item.mediaUrl)}
                       alt={item.title}
                       className="h-full w-full object-cover"
                     />

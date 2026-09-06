@@ -230,7 +230,7 @@ Render, Supabase, and Vercel are **deployment targets**. The following remain **
 
 1. Public API URL on Render (or equivalent) with prod `DATABASE_URL`
 2. Supabase/Neon Postgres with `alembic upgrade head` and judge seed on prod
-3. Vercel frontends with prod `VITE_API_URL` and caregiver `VITE_ELDERLY_APP_URL`
+3. Vercel frontends with prod `VITE_API_URL` (Render API origin, so `/uploads` images do not 404 on vercel.app) and caregiver `VITE_ELDERLY_APP_URL`. On Render, `UPLOAD_DIR` must be the persistent disk mount.
 4. Production `ALLOWED_ORIGINS` matching deployed frontend URLs
 5. Production judge demo accounts and CORS smoke test
 6. Real environment variables on hosted backend (including optional Bhashini keys)
@@ -489,6 +489,9 @@ Each game records: user_id, game_type, difficulty, accuracy, reaction_time, erro
 # 3. alembic upgrade head && python scripts/seed_judge_demo.py on prod DB
 # 4. Vercel elderly: root apps/elderly-app, VITE_API_URL=https://YOUR-API/api/v1
 # 5. Vercel caregiver: root apps/caregiver-dashboard, VITE_API_URL + VITE_ELDERLY_APP_URL
+#    VITE_API_URL must be the Render API (https://<service>.onrender.com/api/v1) so
+#    memory <img> src resolves to https://<service>.onrender.com/uploads/... not vercel.app.
+#    On Render, UPLOAD_DIR must be the persistent disk mount (see render.yaml).
 # 6. ALLOWED_ORIGINS=https://YOUR-ELDERLY.vercel.app,https://YOUR-CG.vercel.app
 # 7. BHASHINI_API_KEY + BHASHINI_TTS_SERVICE_ID → verify Settings shows Bhashini + hear Assamese
 # 8. Smoke-test judge logins, CORS, and sync on prod URLs before claiming deploy done

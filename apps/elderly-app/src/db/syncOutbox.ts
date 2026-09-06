@@ -23,6 +23,36 @@ export function buildGameSessionApiPayload(
 }
 
 export const OUTBOX_QUARANTINE_ATTEMPTS = 99;
+/** Attempts at or above this count surface as "needs attention" in the sync indicator. */
+export const OUTBOX_FAILED_ATTEMPTS = 8;
+
+const BACKOFF_BASE_MS = 30 * 1000;
+const BACKOFF_MAX_MS = 60 * 60 * 1000;
+
+/**
+ * Exponential backoff for a failed outbox item: 30s, 1m, 2m, 4m … capped at 1h.
+ * `attempts` is the count *after* the failure being scheduled.
+ */
+export function outboxBackoffMs(attempts: number): number {
+  const exponent = Math.max(0, Math.min(attempts - 1, 20));
+  return Math.min(BACKOFF_BASE_MS * 2 ** exponent, BACKOFF_MAX_MS);
+}
+
+export function isOutboxBackedOff(item: OutboxItem, now: Date = new Date()): boolean {
+  if (!item.nextAttemptAt) {
+    return false;
+  }
+  const at = Date.parse(item.nextAttemptAt);
+  return !Number.isNaN(at) && at > now.getTime();
+}
+
+async function recordOutboxFailure(itemId: number, previousAttempts: number): Promise<void> {
+  const attempts = previousAttempts + 1;
+  await db.outbox.update(itemId, {
+    attempts,
+    nextAttemptAt: new Date(Date.now() + outboxBackoffMs(attempts)).toISOString(),
+  });
+}
 
 export function outboxPayloadOwnerId(item: OutboxItem): string | null {
   if (item.kind === "game_session") {
@@ -271,11 +301,15 @@ export async function failedOutboxCount(userId?: string | null): Promise<number>
   return db.outbox
     .where("userId")
     .equals(ownerId)
-    .filter((item) => item.attempts >= 8)
+    .filter((item) => item.attempts >= OUTBOX_FAILED_ATTEMPTS && !isOutboxQuarantined(item))
     .count();
 }
 
-export async function flushOutbox(token: string | null, userId?: string | null): Promise<number> {
+export async function flushOutbox(
+  token: string | null,
+  userId?: string | null,
+  options: { force?: boolean } = {},
+): Promise<number> {
   const ownerId = userId ?? readUserId();
   if (!token || !ownerId || !navigator.onLine) {
     return 0;
@@ -287,6 +321,7 @@ export async function flushOutbox(token: string | null, userId?: string | null):
     return 0;
   }
 
+  const now = new Date();
   const validItems: OutboxItem[] = [];
   for (const item of candidates) {
     if (!item.id) {
@@ -297,6 +332,11 @@ export async function flushOutbox(token: string | null, userId?: string | null):
     }
     if (!isOutboxOwnershipConsistent(item, ownerId)) {
       await quarantineOutboxItem(item.id);
+      continue;
+    }
+    // Backed-off items wait their turn unless the caller forces (e.g. the user
+    // tapped "sync now" or the device just came back online).
+    if (!options.force && isOutboxBackedOff(item, now)) {
       continue;
     }
     validItems.push(item);
@@ -320,9 +360,6 @@ export async function flushOutbox(token: string | null, userId?: string | null):
     }
     if (!assertActiveSessionSafe(ownerId, token)) {
       break;
-    }
-    if (item.attempts >= 8 && item.attempts < OUTBOX_QUARANTINE_ATTEMPTS) {
-      await db.outbox.update(item.id, { attempts: 4 });
     }
     const batchOk = batchResults.get(index);
     try {
@@ -352,7 +389,7 @@ export async function flushOutbox(token: string | null, userId?: string | null):
         }
       }
       if (!ok) {
-        await db.outbox.update(item.id, { attempts: item.attempts + 1 });
+        await recordOutboxFailure(item.id, item.attempts);
         continue;
       }
       if (!assertActiveSessionSafe(ownerId, token)) {
@@ -367,7 +404,7 @@ export async function flushOutbox(token: string | null, userId?: string | null):
       if (!assertActiveSessionSafe(ownerId, token)) {
         break;
       }
-      await db.outbox.update(item.id, { attempts: item.attempts + 1 });
+      await recordOutboxFailure(item.id, item.attempts);
     }
   }
   return flushed;

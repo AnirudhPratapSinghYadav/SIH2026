@@ -55,6 +55,8 @@ Caregiver only: `VITE_ELDERLY_APP_URL=http://localhost:5173` (Story Mode CTA lin
 
 **Everything lives in one place:** [`docs/SMRITI_MASTER.md`](docs/SMRITI_MASTER.md)
 
+**Deploying (Render API + Vercel frontends + Android APK):** [`docs/DEPLOY.md`](docs/DEPLOY.md)
+
 - Honest /10 product scores
 - PDF requirement checklist
 - Architecture flowcharts

@@ -1,65 +1,46 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { type ApiMemoryItem } from "../api/memories";
+import { loadFamilyMemories, type ApiMemoryItem } from "../api/memories";
 import { readCachedFamilyMemories } from "../db/memoryCache";
 import { useI18n } from "../context/LanguageContext";
 import { captureAuthScopedSnapshot, isAuthScopedSnapshotCurrent } from "../lib/authLoadScope";
-import { AUTH_SESSION_CHANGED_EVENT, readUserId } from "../lib/authStorage";
-import { onServerPullComplete } from "../lib/syncEvents";
-import { shouldRefreshForPullEvent } from "./useReminders";
+import { useAuthScopedLoader } from "./useAuthScopedLoader";
+
+const EMPTY: ApiMemoryItem[] = [];
 
 export function usePersonalMemories() {
-  const { language } = useI18n();
-  const [rows, setRows] = useState<ApiMemoryItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { language, tx } = useI18n();
   const [offline, setOffline] = useState(!navigator.onLine);
 
-  const loadCache = useCallback(async () => {
-    const snapshot = captureAuthScopedSnapshot();
+  const loadCache = useCallback(async (snapshot: { userId: string | null }) => {
     setOffline(!navigator.onLine);
-    setLoading(true);
-    const userId = snapshot.userId;
-    if (!userId) {
-      if (!isAuthScopedSnapshotCurrent(snapshot)) {
-        return;
-      }
-      setRows([]);
-      setLoading(false);
-      return;
+    if (!snapshot.userId) {
+      return EMPTY;
     }
-    const items = await readCachedFamilyMemories(userId);
-    if (!isAuthScopedSnapshotCurrent(snapshot)) {
-      return;
-    }
-    setRows(items);
-    setLoading(false);
+    return readCachedFamilyMemories(snapshot.userId);
   }, []);
 
-  useEffect(() => {
-    void loadCache();
-  }, [loadCache]);
+  const { data: rows, loading, reload } = useAuthScopedLoader(loadCache, { initial: EMPTY });
 
+  // Fresh caregiver uploads should appear here first, not only after the next sync pull:
+  // fetch on mount (network → cache), then re-read the cache.
   useEffect(() => {
-    function onAuthSessionChanged() {
-      setRows([]);
-      setLoading(true);
-      void loadCache();
+    if (!navigator.onLine) {
+      return;
     }
-    window.addEventListener(AUTH_SESSION_CHANGED_EVENT, onAuthSessionChanged);
-    return () => window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, onAuthSessionChanged);
-  }, [loadCache]);
-
-  useEffect(() => {
-    return onServerPullComplete((detail) => {
-      if (!shouldRefreshForPullEvent(detail.userId, readUserId())) {
-        return;
+    const snapshot = captureAuthScopedSnapshot();
+    if (!snapshot.userId) {
+      return;
+    }
+    void loadFamilyMemories().then(() => {
+      if (isAuthScopedSnapshotCurrent(snapshot)) {
+        void reload();
       }
-      void loadCache();
     });
-  }, [loadCache]);
+  }, [reload]);
 
   const pickTitle = (item: ApiMemoryItem): string => {
-    return item.title[language] ?? item.title.en ?? item.title.as ?? "Memory";
+    return item.title[language] ?? item.title.en ?? item.title.as ?? tx("memoryFallback");
   };
 
   const pickPrompt = (item: ApiMemoryItem): string | undefined => {
@@ -69,5 +50,5 @@ export function usePersonalMemories() {
     return item.prompt_text[language] ?? item.prompt_text.en ?? item.prompt_text.as;
   };
 
-  return { rows, loading, offline, refresh: loadCache, pickTitle, pickPrompt };
+  return { rows, loading, offline, refresh: reload, pickTitle, pickPrompt };
 }

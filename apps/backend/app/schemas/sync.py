@@ -45,6 +45,13 @@ class SyncStatusMemoryItem(BaseModel):
     title: dict[str, Any]
     category: str
     created_at: str
+    # Optional so older clients keep parsing; Face Recall needs people_tagged.
+    media_type: str | None = None
+    description: str | None = None
+    people_tagged: list[str] | None = None
+    year: int | None = None
+    location: str | None = None
+    prompt_text: dict[str, Any] | None = None
 
 
 class SyncStatusResponse(BaseModel):

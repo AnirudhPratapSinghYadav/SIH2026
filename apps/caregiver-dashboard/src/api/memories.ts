@@ -35,6 +35,41 @@ type ApiMemory = {
   year?: number | null;
 };
 
+/** Last-resort local origin when `VITE_API_URL` is unset — matches dashboard `.env`. */
+const LOCAL_API_ORIGIN = "http://127.0.0.1:8000";
+
+/** JSON lives under `/api/v1`; uploaded files are mounted at `/uploads` on the same host. */
+export function apiFileOrigin(apiBase: string = API_BASE): string {
+  return apiBase.replace(/\/api\/v1\/?$/, "") || LOCAL_API_ORIGIN;
+}
+
+/**
+ * Turn an API media path into a browser-loadable `<img src>`.
+ *
+ * Relative `/uploads/...` must hit the API origin (Render), not the Vercel SPA
+ * origin. `VITE_API_URL` may include `/api/v1`; that prefix is stripped.
+ * A mistaken `/api/v1/uploads/...` path is repaired.
+ */
+export function mediaUrl(
+  path: string | null | undefined,
+  apiBase: string = API_BASE,
+): string {
+  if (!path) {
+    return "";
+  }
+  if (/^https?:\/\//i.test(path)) {
+    return path.replace(/^(https?:\/\/[^/]+)\/api\/v1(\/uploads\/)/i, "$1$2");
+  }
+  const origin = apiFileOrigin(apiBase);
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  if (normalized.startsWith("/api/v1/uploads/")) {
+    return `${origin}${normalized.slice("/api/v1".length)}`;
+  }
+  return `${origin}${normalized}`;
+}
+
+export const resolveMemoryMediaUrl = mediaUrl;
+
 function authHeaders(): HeadersInit {
   const token = getCaregiverToken();
   return token
@@ -80,7 +115,7 @@ export async function loadMemories(): Promise<MemoriesBundle> {
         createdAt: row.created_at,
         peopleTagged: row.people_tagged,
         year: row.year,
-        mediaUrl: row.media_url,
+        mediaUrl: mediaUrl(row.media_url),
       })),
     };
   } catch {

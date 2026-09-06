@@ -68,10 +68,67 @@ export function useGameSession() {
     window.sessionStorage.setItem("smriti.lastGameType", session.gameType);
     window.sessionStorage.setItem("smriti.lastAccuracy", String(session.accuracy));
     window.sessionStorage.setItem("smriti.lastSave", outcome);
+    if (session.completedOrQuit === "completed") {
+      const summary: LastResult = {
+        gameType: session.gameType,
+        gamePath: input.gamePath,
+        difficulty: session.difficulty,
+        accuracy: session.accuracy,
+        reactionTimeMs: session.reactionTimeMs,
+        errors: session.errors,
+        hintsUsed: session.hintsUsed,
+        sessionDurationSec: session.sessionDurationSec,
+        save: outcome === "saved" ? "saved" : "queued",
+        playedAt: session.playedAt,
+      };
+      window.sessionStorage.setItem(LAST_RESULT_KEY, JSON.stringify(summary));
+    }
     setSaveState(outcome === "saved" ? "saved" : "queued");
   }, [elapsedSec]);
 
   return { markStarted, recordResult, saveState, elapsedSec };
+}
+
+const LAST_RESULT_KEY = "smriti.lastResult";
+
+export type LastResult = {
+  gameType: string;
+  gamePath: string;
+  difficulty: number;
+  accuracy: number;
+  reactionTimeMs: number;
+  errors: number;
+  hintsUsed: number;
+  sessionDurationSec: number;
+  save: "saved" | "queued";
+  playedAt: string;
+};
+
+export function readLastResult(): LastResult | null {
+  const raw = window.sessionStorage.getItem(LAST_RESULT_KEY);
+  if (!raw) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(raw) as Partial<LastResult>;
+    if (typeof parsed.gameType !== "string" || typeof parsed.accuracy !== "number") {
+      return null;
+    }
+    return {
+      gameType: parsed.gameType,
+      gamePath: parsed.gamePath ?? "/games",
+      difficulty: parsed.difficulty ?? 3,
+      accuracy: parsed.accuracy,
+      reactionTimeMs: parsed.reactionTimeMs ?? 0,
+      errors: parsed.errors ?? 0,
+      hintsUsed: parsed.hintsUsed ?? 0,
+      sessionDurationSec: parsed.sessionDurationSec ?? 0,
+      save: parsed.save === "saved" ? "saved" : "queued",
+      playedAt: parsed.playedAt ?? new Date().toISOString(),
+    };
+  } catch {
+    return null;
+  }
 }
 
 export function lastSaveNote(): "saved" | "queued" | null {

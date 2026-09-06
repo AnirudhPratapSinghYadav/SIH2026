@@ -18,7 +18,10 @@ function synthAvailable(): boolean {
   return typeof window !== "undefined" && "speechSynthesis" in window;
 }
 
-function pickVoice(langTags: string[]): SpeechSynthesisVoice | null {
+/** Scripts a voice must understand to read Assamese text sensibly (Bengali script). */
+const ASSAMESE_CAPABLE_PREFIXES = ["as", "bn", "hi"];
+
+function pickVoice(langTags: string[], strictPrefixes?: string[]): SpeechSynthesisVoice | null {
   const voices = window.speechSynthesis.getVoices();
   for (const tag of langTags) {
     const exact = voices.find((voice) => voice.lang.toLowerCase() === tag.toLowerCase());
@@ -33,7 +36,31 @@ function pickVoice(langTags: string[]): SpeechSynthesisVoice | null {
       return partial;
     }
   }
+  if (strictPrefixes) {
+    const capable = voices.find((voice) =>
+      strictPrefixes.some((prefix) => voice.lang.toLowerCase().startsWith(prefix)),
+    );
+    return capable ?? null;
+  }
   return voices[0] ?? null;
+}
+
+/**
+ * Whether Web Speech on this device can plausibly read the given language.
+ * English always works; Assamese needs an as/bn/hi voice or it comes out as
+ * gibberish — callers then wait for Bhashini instead of speaking nonsense.
+ */
+export function canWebSpeechSay(language: Language): boolean {
+  if (!synthAvailable()) {
+    return false;
+  }
+  if (language === "en") {
+    return true;
+  }
+  const voices = window.speechSynthesis.getVoices();
+  return voices.some((voice) =>
+    ASSAMESE_CAPABLE_PREFIXES.some((prefix) => voice.lang.toLowerCase().startsWith(prefix)),
+  );
 }
 
 export function useSpeech(enabled: boolean) {
@@ -90,7 +117,12 @@ export function useSpeech(enabled: boolean) {
         const utter = new SpeechSynthesisUtterance(text);
         const lang = options.language ?? "en";
         const tags = VOICE_LANG[lang];
-        const voice = pickVoice(tags);
+        const voice = pickVoice(tags, lang === "as" ? ASSAMESE_CAPABLE_PREFIXES : undefined);
+        if (lang === "as" && !voice) {
+          // No voice on this device can read Bengali script: stay silent rather than babble.
+          resolve(false);
+          return;
+        }
         utter.lang = voice?.lang ?? tags[0] ?? "en-IN";
         if (voice) {
           utter.voice = voice;

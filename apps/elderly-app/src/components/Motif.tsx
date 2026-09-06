@@ -1,6 +1,6 @@
-import { GameSprite } from "./GameSprite";
+import { isCulturalItemId, itemArt } from "../data/culturalItems";
 import type { MotifId } from "../games/memory";
-import { GAME_ASSETS, MEMORY_ICONS, spriteIndex } from "../data/gameAssets";
+import { ItemArt } from "./ItemArt";
 
 export type LegacyMotifId = "tea" | "bird" | "lamp" | "cloth" | "river";
 export type MotifKind = MotifId | LegacyMotifId | "flower";
@@ -11,15 +11,8 @@ type MotifProps = {
 };
 
 export function Motif({ id, className = "h-16 w-16" }: MotifProps) {
-  if ((MEMORY_ICONS as readonly string[]).includes(id)) {
-    return (
-      <GameSprite
-        src={GAME_ASSETS.memorySheet}
-        index={spriteIndex(MEMORY_ICONS, id as MotifId)}
-        count={MEMORY_ICONS.length}
-        className={className}
-      />
-    );
+  if (isCulturalItemId(id)) {
+    return <ItemArt art={itemArt(id)} className={className} />;
   }
   if (id === "tea") {
     return (
@@ -54,17 +47,6 @@ export function Motif({ id, className = "h-16 w-16" }: MotifProps) {
       </svg>
     );
   }
-  if (id === "lamp") {
-    return (
-      <svg viewBox="0 0 80 80" className={className} aria-hidden="true">
-        <ellipse cx="40" cy="40" rx="18" ry="18" fill="#D4913A" opacity="0.22" />
-        <path d="M40 10c14 14 16 24 14 36H26c-2-12 0-22 14-36z" fill="#D4913A" />
-        <path d="M34 22c4-2 8-2 12 0" stroke="#FBF6EC" strokeWidth="2.5" opacity="0.55" />
-        <rect x="36" y="46" width="8" height="16" rx="1.5" fill="#2B2620" />
-        <ellipse cx="40" cy="66" rx="18" ry="6" fill="#2F6B41" />
-      </svg>
-    );
-  }
   if (id === "cloth") {
     return (
       <svg viewBox="0 0 80 80" className={className} aria-hidden="true">
@@ -78,28 +60,9 @@ export function Motif({ id, className = "h-16 w-16" }: MotifProps) {
     return (
       <svg viewBox="0 0 80 80" className={className} aria-hidden="true">
         <path d="M4 22c16-10 28 8 40-2s24 10 36-2v48c-12 10-24-6-36 4s-24-8-40 2z" fill="#7A7062" opacity="0.35" />
-        <path
-          d="M4 32c16 12 20-12 36 0s20-12 36 0"
-          fill="none"
-          stroke="#7A7062"
-          strokeWidth="5"
-          strokeLinecap="round"
-        />
-        <path
-          d="M4 46c16 12 20-12 36 0s20-12 36 0"
-          fill="none"
-          stroke="#2F6B41"
-          strokeWidth="5"
-          strokeLinecap="round"
-        />
-        <path
-          d="M4 60c16 12 20-12 36 0s20-12 36 0"
-          fill="none"
-          stroke="#7A7062"
-          strokeWidth="4"
-          opacity="0.55"
-          strokeLinecap="round"
-        />
+        <path d="M4 32c16 12 20-12 36 0s20-12 36 0" fill="none" stroke="#7A7062" strokeWidth="5" strokeLinecap="round" />
+        <path d="M4 46c16 12 20-12 36 0s20-12 36 0" fill="none" stroke="#2F6B41" strokeWidth="5" strokeLinecap="round" />
+        <path d="M4 60c16 12 20-12 36 0s20-12 36 0" fill="none" stroke="#7A7062" strokeWidth="4" opacity="0.55" strokeLinecap="round" />
       </svg>
     );
   }
@@ -114,19 +77,5 @@ export function Motif({ id, className = "h-16 w-16" }: MotifProps) {
       <circle cx="52" cy="18" r="9" fill="#C0442E" />
       <circle cx="40" cy="30" r="8" fill="#D4913A" />
     </svg>
-  );
-}
-
-type StepId = "stepWake" | "stepMedicine" | "stepMeal" | "stepCall" | "stepBed";
-
-export function TeaStep({ id, className = "h-12 w-12" }: { id: StepId; className?: string }) {
-  const index = ["stepWake", "stepMedicine", "stepMeal", "stepCall", "stepBed"].indexOf(id);
-  return (
-    <GameSprite
-      src={GAME_ASSETS.sequencingSheet}
-      index={Math.max(0, index)}
-      count={5}
-      className={className}
-    />
   );
 }

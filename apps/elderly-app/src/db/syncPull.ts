@@ -34,12 +34,13 @@ export function resolveReminderDoneState(input: {
   if (input.pendingLocalAck && input.existingDone === 1) {
     return 1;
   }
-  if (input.serverAck) {
-    return 1;
-  }
   if (input.pendingLocalAck) {
-    return input.existingDone ?? 0;
+    // A local ack is queued: the server row may still be stale, so an
+    // authoritative server ack wins, otherwise keep what the elder saw.
+    return input.serverAck ? 1 : (input.existingDone ?? 0);
   }
+  // No local override: let the recurrence-aware mapping decide
+  // (once => acked means done; daily/weekly => done only for the current slot).
   return undefined;
 }
 
@@ -48,18 +49,20 @@ export function mapSyncMemoryToCacheRow(
   userId: string,
   existing?: MemoryCacheRow,
 ): MemoryCacheRow {
+  // Server fields win when present; fall back to what we already cached so an
+  // older backend (without the extended payload) never wipes local metadata.
   return {
     id: row.id,
     userId,
     mediaUrl: row.media_url,
-    mediaType: existing?.mediaType ?? "image/jpeg",
+    mediaType: row.media_type ?? existing?.mediaType ?? "image/jpeg",
     category: row.category,
     title: row.title,
-    description: existing?.description ?? null,
-    peopleTagged: existing?.peopleTagged ?? null,
-    year: existing?.year ?? null,
-    location: existing?.location ?? null,
-    promptText: existing?.promptText ?? null,
+    description: row.description ?? existing?.description ?? null,
+    peopleTagged: row.people_tagged ?? existing?.peopleTagged ?? null,
+    year: row.year ?? existing?.year ?? null,
+    location: row.location ?? existing?.location ?? null,
+    promptText: row.prompt_text ?? existing?.promptText ?? null,
     cachedAt: row.created_at,
   };
 }
@@ -128,6 +131,7 @@ export async function mergeSyncStatusIntoDexie(
         title: reminder.title,
         scheduledTime: reminder.scheduled_time,
         lastAcknowledgedAt: reminder.last_acknowledged_at,
+        recurrenceRule: reminder.recurrence_rule,
         updatedAt: reminder.updated_at,
         locale,
         doneOverride,

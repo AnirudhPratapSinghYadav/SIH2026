@@ -34,9 +34,9 @@ export function useOfflineSync() {
       setFailed(nextFailed);
     }
 
-    async function runCycle() {
+    async function runCycle(force = false) {
       const snapshot = captureAuthScopedSnapshot();
-      const { flushed } = await runSyncCycle();
+      const { flushed } = await runSyncCycle({ force });
       if (!isAuthScopedSnapshotCurrent(snapshot)) {
         return flushed;
       }
@@ -61,7 +61,8 @@ export function useOfflineSync() {
 
     function onOnline() {
       setOnline(true);
-      void runCycle().then(async (flushed) => {
+      // Coming back online is the one moment worth ignoring per-item backoff.
+      void runCycle(true).then(async (flushed) => {
         if (flushed === 0 && (await pendingOutboxCount()) > 0) {
           scheduleRetry();
         }

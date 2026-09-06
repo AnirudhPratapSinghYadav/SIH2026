@@ -40,9 +40,8 @@ describe("personal memory image fallback", () => {
   it("keeps a valid backend image and the memory title visible", () => {
     const html = renderToStaticMarkup(<MemoryPersonal />);
 
-    expect(html).toContain(
-      'src="http://localhost:8000/uploads/memories/user-1/demo-family.jpg"',
-    );
+    // Host comes from VITE_API_URL (localhost or 127.0.0.1); only the path is asserted.
+    expect(html).toMatch(/src="http:\/\/[^"]+\/uploads\/memories\/user-1\/demo-family\.jpg"/);
     expect(html).not.toContain(`src="${MEMORY_IMAGE_FALLBACK_URL}"`);
     expect(html).toContain('alt="Family at the tea garden"');
     expect(html).toContain("Family at the tea garden");

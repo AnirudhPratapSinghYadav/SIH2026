@@ -2,9 +2,9 @@ name: CI
 
 on:
   pull_request:
-    branches: [main, feature/phase1-close-gaps]
+    branches: [main, feature/phase1-close-gaps, sih-hackathon-ready]
   push:
-    branches: [main, feature/phase1-close-gaps]
+    branches: [main, feature/phase1-close-gaps, sih-hackathon-ready]
 
 jobs:
   backend:

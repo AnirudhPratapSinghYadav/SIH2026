@@ -22,11 +22,18 @@ export function apiFileOrigin(): string {
 }
 
 export function resolveMediaUrl(mediaUrl: string): string {
-  if (mediaUrl.startsWith("http://") || mediaUrl.startsWith("https://")) {
-    return mediaUrl;
+  if (!mediaUrl) {
+    return "";
+  }
+  if (/^https?:\/\//i.test(mediaUrl)) {
+    return mediaUrl.replace(/^(https?:\/\/[^/]+)\/api\/v1(\/uploads\/)/i, "$1$2");
   }
   const origin = apiFileOrigin();
-  return `${origin}${mediaUrl.startsWith("/") ? mediaUrl : `/${mediaUrl}`}`;
+  const normalized = mediaUrl.startsWith("/") ? mediaUrl : `/${mediaUrl}`;
+  if (normalized.startsWith("/api/v1/uploads/")) {
+    return `${origin}${normalized.slice("/api/v1".length)}`;
+  }
+  return `${origin}${normalized}`;
 }
 
 export async function loadFamilyMemories(): Promise<ApiMemoryItem[]> {

@@ -38,6 +38,7 @@ _ensure_elderly = _seed._ensure_elderly
 _seed_reminders = _seed._seed_reminders
 _seed_sessions = _seed._seed_sessions
 _seed_memory_photo = _seed._seed_memory_photo
+_drop_missing_memory_files = _seed._drop_missing_memory_files
 DEMO_MEMORY_FILENAME = _seed.DEMO_MEMORY_FILENAME
 DEMO_MEMORY_MEDIA_TYPE = _seed.DEMO_MEMORY_MEDIA_TYPE
 DEMO_MEMORY_SOURCE = _seed.DEMO_MEMORY_SOURCE
@@ -292,6 +293,61 @@ def test_memory_photo_seed_repairs_file_without_duplicates_or_collateral_changes
     assert response.headers["content-type"] == "image/jpeg"
     assert response.content
     assert _assert_decodable_jpeg(response.content) == (1200, 896)
+
+
+def test_memory_photo_seed_drops_rows_whose_files_are_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, db_session: Session
+) -> None:
+    """SQLite-safe: cleanup only. Insert of people_tagged ARRAY needs Postgres."""
+    caregiver = _ensure_caregiver(db_session)
+    user = _ensure_elderly(db_session, caregiver)
+    monkeypatch.setattr(_seed.settings, "upload_dir", str(tmp_path))
+
+    kept_name = DEMO_MEMORY_FILENAME
+    kept_dir = tmp_path / "memories" / str(user.id)
+    kept_dir.mkdir(parents=True)
+    kept_path = kept_dir / kept_name
+    kept_path.write_bytes(DEMO_MEMORY_SOURCE.read_bytes())
+
+    stale = MemoryItem(
+        user_id=user.id,
+        uploaded_by_caregiver_id=caregiver.id,
+        media_url=f"/uploads/memories/{user.id}/demo-family.jpg",
+        media_type=DEMO_MEMORY_MEDIA_TYPE,
+        category="family",
+        title={"en": "Missing family photo"},
+        description="Broken leftover seed row.",
+        people_tagged=None,
+        year=1985,
+        location="Jorhat, Assam",
+        prompt_text={"en": "Do you remember this day?"},
+    )
+    kept = MemoryItem(
+        user_id=user.id,
+        uploaded_by_caregiver_id=caregiver.id,
+        media_url=f"/uploads/memories/{user.id}/{kept_name}",
+        media_type=DEMO_MEMORY_MEDIA_TYPE,
+        category="family",
+        title={"en": "Family at the tea garden"},
+        description="A quiet afternoon together.",
+        people_tagged=None,
+        year=1985,
+        location="Jorhat, Assam",
+        prompt_text={"en": "Do you remember this day?"},
+    )
+    db_session.add_all([stale, kept])
+    db_session.commit()
+    stale_id = stale.id
+    kept_id = kept.id
+
+    _drop_missing_memory_files(db_session, user)
+
+    remaining = db_session.query(MemoryItem).filter(MemoryItem.user_id == user.id).all()
+    assert [row.id for row in remaining] == [kept_id]
+    assert (
+        db_session.query(MemoryItem).filter(MemoryItem.id == stale_id).first() is None
+    )
+    assert kept_path.is_file()
 
 
 def test_memory_photo_seed_fails_loudly_for_missing_source(

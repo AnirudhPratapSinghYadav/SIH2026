@@ -3,23 +3,33 @@ import { Link, useNavigate } from "react-router-dom";
 import type { FormEvent } from "react";
 
 import { caregiverLogin } from "../api/auth";
-import { signInCaregiver } from "../auth/session";
+import { API_BASE, signInCaregiver } from "../auth/session";
 
 export function Login() {
   const navigate = useNavigate();
-  const [identity, setIdentity] = useState("");
-  const [password, setPassword] = useState("");
+  const [identity, setIdentity] = useState("9876543210");
+  const [password, setPassword] = useState("SmritiJudge2026");
   const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    const result = await caregiverLogin(identity, password);
-    if (!result.ok) {
-      setMessage(result.message);
+    if (busy) {
       return;
     }
-    signInCaregiver(result.accessToken);
-    navigate("/dashboard", { replace: true });
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await caregiverLogin(identity, password);
+      if (!result.ok) {
+        setMessage(result.message);
+        return;
+      }
+      signInCaregiver(result.accessToken);
+      navigate("/dashboard", { replace: true });
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -33,6 +43,10 @@ export function Login() {
       <p className="mt-2 text-mist-blue">
         This desk is for family. The elderly companion stays on the phone app.
       </p>
+      <p className="mt-2 text-sm text-mist-blue">
+        Demo: <strong>9876543210</strong> / <strong>SmritiJudge2026</strong>
+      </p>
+      <p className="mt-1 break-all text-xs text-mist-blue/80">API: {API_BASE}</p>
       <form className="mt-8 space-y-4" onSubmit={onSubmit}>
         <label className="block">
           <span>Phone or email</span>
@@ -53,12 +67,13 @@ export function Login() {
             onChange={(event) => setPassword(event.target.value)}
           />
         </label>
-        {message ? <p className="text-tea-garden">{message}</p> : null}
+        {message ? <p className="text-sm text-gamosa-red">{message}</p> : null}
         <button
           type="submit"
-          className="w-full rounded-lg bg-gamosa-red px-4 py-3 font-semibold text-rice-white"
+          disabled={busy}
+          className="w-full rounded-lg bg-gamosa-red px-4 py-3 font-semibold text-rice-white disabled:opacity-60"
         >
-          Open dashboard
+          {busy ? "Signing in…" : "Open dashboard"}
         </button>
       </form>
     </main>

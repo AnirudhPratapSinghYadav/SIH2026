@@ -6,7 +6,7 @@ import {
   isAuthScopedSnapshotCurrent,
   type AuthScopedSnapshot,
 } from "../lib/authLoadScope";
-import { mapReminderToCacheRow } from "../lib/reminderMapping";
+import { formatReminderTime, mapReminderToCacheRow } from "../lib/reminderMapping";
 import { readUserId } from "../lib/authStorage";
 import { assertActiveSession, SessionChangedError } from "../lib/sessionGuard";
 import { API_BASE } from "./auth";
@@ -18,7 +18,15 @@ export type ApiReminder = {
   scheduled_time: string;
   last_acknowledged_at: string | null;
   is_active: boolean;
+  recurrence_rule?: string | null;
   updated_at?: string;
+};
+
+type AckResponse = {
+  id: string;
+  last_acknowledged_at: string;
+  scheduled_time?: string | null;
+  recurrence_rule?: string | null;
 };
 
 function toCacheRow(row: ApiReminder, locale: string, userId: string): ReminderCacheRow {
@@ -29,6 +37,7 @@ function toCacheRow(row: ApiReminder, locale: string, userId: string): ReminderC
     title: row.title,
     scheduledTime: row.scheduled_time,
     lastAcknowledgedAt: row.last_acknowledged_at,
+    recurrenceRule: row.recurrence_rule,
     updatedAt: row.updated_at ?? new Date().toISOString(),
     locale,
   });
@@ -81,10 +90,27 @@ async function applyOnlineSuccessAcknowledgement(
   snapshot: AuthScopedSnapshot,
   userId: string,
   reminderId: string,
+  locale: string,
+  ack?: AckResponse | null,
 ): Promise<void> {
   await db.transaction("rw", db.reminders, async () => {
     await assertReminderMutationAllowed(snapshot, userId, reminderId);
-    await db.reminders.update(reminderId, { done: 1, updatedAt: new Date().toISOString() });
+    const nowIso = new Date().toISOString();
+    const patch: Partial<ReminderCacheRow> = {
+      done: 1,
+      updatedAt: nowIso,
+      lastAcknowledgedAt: ack?.last_acknowledged_at ?? nowIso,
+    };
+    // Recurring reminders roll forward on the server; mirror the next slot so
+    // the row reads "Done · Tomorrow 8:00 PM" instead of a stale time.
+    if (ack?.scheduled_time) {
+      patch.scheduledTime = ack.scheduled_time;
+      patch.timeLabel = formatReminderTime(ack.scheduled_time, locale);
+    }
+    if (ack?.recurrence_rule) {
+      patch.recurrenceRule = ack.recurrence_rule;
+    }
+    await db.reminders.update(reminderId, patch);
     if (!isAuthScopedSnapshotCurrent(snapshot)) {
       throw new SessionChangedError();
     }
@@ -186,7 +212,13 @@ export async function acknowledgeReminder(reminderId: string, locale = "en"): Pr
       return loadRemindersFromCache(locale);
     }
     if (response.ok) {
-      await applyOnlineSuccessAcknowledgement(snapshot, userId, reminderId);
+      let ack: AckResponse | null = null;
+      try {
+        ack = (await response.json()) as AckResponse;
+      } catch {
+        ack = null;
+      }
+      await applyOnlineSuccessAcknowledgement(snapshot, userId, reminderId, locale, ack);
     } else {
       await applyOfflineAcknowledgement(snapshot, userId, reminderId);
     }

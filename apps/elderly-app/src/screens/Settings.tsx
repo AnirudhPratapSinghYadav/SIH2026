@@ -15,8 +15,15 @@ import { useCompanionVoice } from "../voice/CompanionVoice";
 
 export function Settings() {
   const { tx, language, setLanguage, textSize, setTextSize } = useI18n();
-  const { voiceEnabled, setVoiceEnabled, speechAvailable, listenAvailable, bhashiniAvailable } =
-    useCompanionVoice();
+  const {
+    voiceEnabled,
+    setVoiceEnabled,
+    slowVoice,
+    setSlowVoice,
+    speechAvailable,
+    listenAvailable,
+    bhashiniAvailable,
+  } = useCompanionVoice();
   const [confirm, setConfirm] = useState(false);
   const [alertPermission, setAlertPermission] = useState(readReminderNotificationPermissionState);
   const navigate = useNavigate();
@@ -27,9 +34,9 @@ export function Settings() {
       <h1 className="font-display text-h1">{tx("settings")}</h1>
 
       {/* Language */}
-      <section className="mt-8 card-gentle px-5 py-5">
+      <section className="mt-6 card-gentle px-4 py-4">
         <p className="mb-3 text-body font-semibold">{tx("language")}</p>
-        <div className="grid grid-cols-2 gap-tap">
+        <div className="grid grid-cols-2 gap-2">
           <LargeButton
             tone={language === "en" ? "primary" : "quiet"}
             onClick={() => setLanguage("en")}
@@ -46,35 +53,36 @@ export function Settings() {
       </section>
 
       {/* Text size with live preview */}
-      <section className="mt-6 card-gentle px-5 py-5">
+      <section className="mt-5 card-gentle px-4 py-4">
         <p className="mb-3 text-body font-semibold">{tx("textSize")}</p>
-        <div className="grid grid-cols-2 gap-tap">
+        <div className="grid grid-cols-2 gap-2">
           <LargeButton
+            className="!min-h-[3.25rem] !px-2 !text-[0.85em]"
             tone={textSize === "comfortable" ? "secondary" : "quiet"}
             onClick={() => setTextSize("comfortable")}
           >
             {tx("textSizeComfortable")}
           </LargeButton>
           <LargeButton
+            className="!min-h-[3.25rem] !px-2 !text-[0.85em]"
             tone={textSize === "large" ? "secondary" : "quiet"}
             onClick={() => setTextSize("large")}
           >
             {tx("textSizeLarge")}
           </LargeButton>
         </div>
-        {/* Live preview */}
-        <div className="mt-4 rounded-2xl bg-olive-surface px-4 py-3">
-          <p className="text-body text-warm-muted">Preview: This text shows your current size</p>
+        <div className="mt-3 rounded-2xl bg-olive-surface px-3 py-2">
+          <p className="text-body text-warm-muted">{tx("textSizePreview")}</p>
         </div>
       </section>
 
       {/* Voice companion */}
-      <section className="mt-6 card-gentle px-5 py-5">
+      <section className="mt-5 card-gentle px-4 py-4">
         <p className="mb-3 text-body font-semibold">{tx("voiceCompanion")}</p>
         {!speechAvailable ? (
           <p className="text-body text-warm-muted">{tx("voiceUnavailable")}</p>
         ) : (
-          <div className="grid grid-cols-2 gap-tap">
+          <div className="grid grid-cols-2 gap-2">
             <LargeButton
               tone={voiceEnabled ? "secondary" : "quiet"}
               onClick={() => setVoiceEnabled(true)}
@@ -89,6 +97,27 @@ export function Settings() {
             </LargeButton>
           </div>
         )}
+        {speechAvailable && voiceEnabled ? (
+          <div className="mt-3">
+            <p className="mb-2 text-body font-semibold">{tx("voiceSpeed")}</p>
+            <div className="grid grid-cols-2 gap-2">
+              <LargeButton
+                className="!min-h-[3.25rem] !px-2 !text-[0.85em]"
+                tone={!slowVoice ? "secondary" : "quiet"}
+                onClick={() => setSlowVoice(false)}
+              >
+                {tx("normalVoice")}
+              </LargeButton>
+              <LargeButton
+                className="!min-h-[3.25rem] !px-2 !text-[0.85em]"
+                tone={slowVoice ? "secondary" : "quiet"}
+                onClick={() => setSlowVoice(true)}
+              >
+                {tx("slowVoice")}
+              </LargeButton>
+            </div>
+          </div>
+        ) : null}
         {speechAvailable && !listenAvailable ? (
           <p className="mt-3 text-body text-warm-muted">{tx("micUnavailable")}</p>
         ) : null}

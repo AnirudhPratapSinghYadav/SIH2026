@@ -6,7 +6,7 @@ import type { MemoryCard } from "./deal";
 const cards: MemoryCard[] = [
   { uid: "a", matchKey: "pot", motif: "pot" },
   { uid: "b", matchKey: "pot", motif: "pot" },
-  { uid: "c", matchKey: "tree", motif: "tree" },
+  { uid: "c", matchKey: "dhol", motif: "dhol" },
 ];
 
 describe("evaluateFlip", () => {

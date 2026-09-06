@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 import {
   acknowledgeReminder,
@@ -8,53 +8,23 @@ import {
 import { useI18n } from "../context/LanguageContext";
 import type { ReminderCacheRow } from "../db/dexie";
 import { captureAuthScopedSnapshot, isAuthScopedSnapshotCurrent } from "../lib/authLoadScope";
-import { AUTH_SESSION_CHANGED_EVENT, readAccessToken, readUserId } from "../lib/authStorage";
-import { onServerPullComplete } from "../lib/syncEvents";
+import { readAccessToken } from "../lib/authStorage";
+import { useAuthScopedLoader } from "./useAuthScopedLoader";
 
-export function shouldRefreshForPullEvent(eventUserId: string, currentUserId: string | null): boolean {
-  return !!currentUserId && eventUserId === currentUserId;
-}
+export { shouldRefreshForPullEvent } from "./useAuthScopedLoader";
+
+const EMPTY: ReminderCacheRow[] = [];
 
 export function useReminders() {
   const { language } = useI18n();
-  const [items, setItems] = useState<ReminderCacheRow[]>([]);
-  const [loading, setLoading] = useState(true);
   const previousLanguage = useRef(language);
 
-  const loadCache = useCallback(async () => {
-    const snapshot = captureAuthScopedSnapshot();
-    setLoading(true);
-    const rows = await loadRemindersFromCache(language);
-    if (!isAuthScopedSnapshotCurrent(snapshot)) {
-      return;
-    }
-    setItems(rows);
-    setLoading(false);
-  }, [language]);
+  const loadCache = useCallback(() => loadRemindersFromCache(language), [language]);
+  const { data: items, setData: setItems, loading, reload } = useAuthScopedLoader(loadCache, {
+    initial: EMPTY,
+  });
 
-  useEffect(() => {
-    void loadCache();
-  }, [loadCache]);
-
-  useEffect(() => {
-    function onAuthSessionChanged() {
-      setItems([]);
-      setLoading(true);
-      void loadCache();
-    }
-    window.addEventListener(AUTH_SESSION_CHANGED_EVENT, onAuthSessionChanged);
-    return () => window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, onAuthSessionChanged);
-  }, [loadCache]);
-
-  useEffect(() => {
-    return onServerPullComplete((detail) => {
-      if (!shouldRefreshForPullEvent(detail.userId, readUserId())) {
-        return;
-      }
-      void loadCache();
-    });
-  }, [loadCache]);
-
+  // Titles are locale-specific server-side, so a language switch needs a real re-sync.
   useEffect(() => {
     if (previousLanguage.current === language) {
       return;
@@ -70,7 +40,7 @@ export function useReminders() {
       }
       setItems(rows);
     });
-  }, [language]);
+  }, [language, setItems]);
 
   const markDone = useCallback(
     async (id: string) => {
@@ -85,7 +55,7 @@ export function useReminders() {
       }
       setItems(nextRows);
     },
-    [language],
+    [language, setItems],
   );
 
   const refresh = useCallback(async () => {
@@ -98,8 +68,8 @@ export function useReminders() {
       setItems(rows);
       return;
     }
-    await loadCache();
-  }, [language, loadCache]);
+    await reload();
+  }, [language, reload, setItems]);
 
   return { items, loading, markDone, refresh };
 }

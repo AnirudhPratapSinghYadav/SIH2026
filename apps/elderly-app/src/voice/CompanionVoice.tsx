@@ -12,14 +12,83 @@ import {
 import { useI18n } from "../context/LanguageContext";
 import type { MessageKey } from "../i18n";
 import { useListening } from "./useListening";
-import { checkBhashiniTts, speakAssameseViaBhashini } from "./bhashiniTts";
-import { useSpeech } from "./useSpeech";
+import {
+  checkBhashiniTts,
+  fetchAssameseClip,
+  getCachedAssameseClip,
+  playBhashiniBlob,
+  prefetchAssamesePrompts,
+  stopBhashini,
+  warmAssameseClip,
+} from "./bhashiniTts";
+import { canWebSpeechSay, useSpeech } from "./useSpeech";
 
 const voiceKey = "smriti.voice";
+const rateKey = "smriti.voiceRate";
+
+const NORMAL_RATE = 0.92;
+const SLOW_RATE = 0.8;
+/** How long we wait for an uncached Bhashini clip before falling back to Web Speech. */
+const MISS_GRACE_MS = 700;
+/** When Web Speech has no Assamese-capable voice, wait for Bhashini instead of silence. */
+const MISS_GRACE_NO_FALLBACK_MS = 6500;
+
+/**
+ * Every prompt the companion speaks on the demo path, in the order the user
+ * meets them. Prefetched into the clip cache on start so Assamese plays instantly.
+ */
+export const PREFETCH_KEYS: MessageKey[] = [
+  // Splash + Login
+  "splashWelcome",
+  "loginCompanion",
+  "pinRetry",
+  // Home
+  "greetMorning",
+  "greetAfternoon",
+  "greetEvening",
+  "dayClear",
+  "nextReminder",
+  "markedDone",
+  // Game select
+  "chooseActivity",
+  "memoryMatch",
+  "attention",
+  "sequencing",
+  "pictureNaming",
+  "simpleArithmetic",
+  "pathMaze",
+  "faceRecall",
+  // In-game hints and nudges
+  "memoryHint",
+  "pairFound",
+  "allPairs",
+  "attentionHint",
+  "waitTarget",
+  "tapTarget",
+  "sequenceHint",
+  "namingHint",
+  "arithmeticHint",
+  "pathMazeHint",
+  "pathHint",
+  "pathWrongTurn",
+  "pathComplete",
+  "faceRecallHint",
+  "whoIsThis",
+  "tryAgainGentle",
+  "gettingReady",
+  // Results
+  "youDidWell",
+  "resultSaved",
+  "resultHint",
+  "adaptiveEasier",
+  "adaptiveHarder",
+];
 
 type CompanionVoiceValue = {
   voiceEnabled: boolean;
   setVoiceEnabled: (on: boolean) => void;
+  slowVoice: boolean;
+  setSlowVoice: (on: boolean) => void;
   isSpeaking: boolean;
   isListening: boolean;
   speechAvailable: boolean;
@@ -27,6 +96,7 @@ type CompanionVoiceValue = {
   bhashiniAvailable: boolean;
   speakKey: (key: MessageKey) => void;
   speakText: (text: string) => void;
+  stopSpeaking: () => void;
   listenOnce: () => Promise<string | null>;
 };
 
@@ -37,31 +107,142 @@ function readVoiceEnabled(): boolean {
   return stored !== "off";
 }
 
+function readSlowVoice(): boolean {
+  return window.localStorage.getItem(rateKey) === "slow";
+}
+
+function raceClip(text: string, graceMs: number): Promise<Blob | null> {
+  return new Promise((resolve) => {
+    let done = false;
+    const timer = window.setTimeout(() => {
+      if (!done) {
+        done = true;
+        resolve(null);
+      }
+    }, graceMs);
+    void fetchAssameseClip(text).then((blob) => {
+      if (!done) {
+        done = true;
+        window.clearTimeout(timer);
+        resolve(blob);
+      }
+    });
+  });
+}
+
 export function CompanionVoiceProvider({ children }: { children: ReactNode }) {
   const { language, tx } = useI18n();
   const [voiceEnabled, setVoiceEnabledState] = useState(readVoiceEnabled);
+  const [slowVoice, setSlowVoiceState] = useState(readSlowVoice);
   const [bhashiniAvailable, setBhashiniAvailable] = useState(false);
-  const { speak, cancel, isSpeaking, isAvailable: speechAvailable } = useSpeech(voiceEnabled);
+  const [bhashiniSpeaking, setBhashiniSpeaking] = useState(false);
+  const {
+    speak,
+    cancel: cancelWebSpeech,
+    isSpeaking: webSpeaking,
+    isAvailable: speechAvailable,
+  } = useSpeech(voiceEnabled);
   const { listen, isListening, isAvailable: listenAvailable } = useListening(voiceEnabled);
 
+  const voiceEnabledRef = useRef(voiceEnabled);
+  const slowRef = useRef(slowVoice);
+  const languageRef = useRef(language);
+  const bhashiniRef = useRef(bhashiniAvailable);
+  const speakSeq = useRef(0);
   useEffect(() => {
-    void checkBhashiniTts().then(setBhashiniAvailable);
+    voiceEnabledRef.current = voiceEnabled;
+  }, [voiceEnabled]);
+  useEffect(() => {
+    slowRef.current = slowVoice;
+  }, [slowVoice]);
+  useEffect(() => {
+    languageRef.current = language;
+  }, [language]);
+  useEffect(() => {
+    bhashiniRef.current = bhashiniAvailable;
+  }, [bhashiniAvailable]);
+
+  // Availability probe: TTL'd inside checkBhashiniTts, re-run when we come back online.
+  useEffect(() => {
+    let cancelled = false;
+    const run = (force: boolean) => {
+      void checkBhashiniTts(force).then((ok) => {
+        if (!cancelled) {
+          setBhashiniAvailable(ok);
+        }
+      });
+    };
+    run(false);
+    const onOnline = () => run(true);
+    const onOffline = () => setBhashiniAvailable(false);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
   }, []);
+
+  // Warm the clip cache for the whole demo path when Assamese + Bhashini + online.
+  useEffect(() => {
+    if (language !== "as" || !bhashiniAvailable || !navigator.onLine) {
+      return;
+    }
+    const texts = PREFETCH_KEYS.map((key) => tx(key));
+    void prefetchAssamesePrompts(texts);
+  }, [bhashiniAvailable, language, tx]);
+
+  const cancel = useCallback(() => {
+    speakSeq.current += 1;
+    stopBhashini();
+    setBhashiniSpeaking(false);
+    cancelWebSpeech();
+  }, [cancelWebSpeech]);
+
+  useEffect(() => () => stopBhashini(), []);
 
   const speakHybrid = useCallback(
     async (text: string) => {
-      if (!voiceEnabled || !text.trim()) {
+      const trimmed = text.trim();
+      if (!voiceEnabledRef.current || !trimmed) {
         return;
       }
-      if (language === "as" && bhashiniAvailable) {
-        const ok = await speakAssameseViaBhashini(text);
-        if (ok) {
+      cancel();
+      const seq = speakSeq.current;
+      const lang = languageRef.current;
+      const rate = slowRef.current ? SLOW_RATE : NORMAL_RATE;
+
+      if (lang === "as" && bhashiniRef.current) {
+        const webCanSay = canWebSpeechSay("as");
+        let clip = await getCachedAssameseClip(trimmed);
+        if (!clip && navigator.onLine) {
+          clip = await raceClip(trimmed, webCanSay ? MISS_GRACE_MS : MISS_GRACE_NO_FALLBACK_MS);
+        }
+        if (seq !== speakSeq.current) {
+          return; // superseded while we were fetching
+        }
+        if (clip) {
+          await playBhashiniBlob(clip, {
+            rate: slowRef.current ? 0.88 : 1,
+            onStart: () => {
+              if (seq === speakSeq.current) {
+                setBhashiniSpeaking(true);
+              }
+            },
+            onEnd: () => setBhashiniSpeaking(false),
+          });
+          return;
+        }
+        // Miss: warm the cache in the background and fall through to Web Speech now.
+        warmAssameseClip(trimmed);
+        if (!webCanSay) {
           return;
         }
       }
-      await speak(text, { language });
+      await speak(trimmed, { language: lang, rate });
     },
-    [bhashiniAvailable, language, speak, voiceEnabled],
+    [cancel, speak],
   );
 
   const setVoiceEnabled = useCallback(
@@ -75,14 +256,19 @@ export function CompanionVoiceProvider({ children }: { children: ReactNode }) {
     [cancel],
   );
 
+  const setSlowVoice = useCallback((on: boolean) => {
+    window.localStorage.setItem(rateKey, on ? "slow" : "normal");
+    setSlowVoiceState(on);
+  }, []);
+
   const speakText = useCallback(
     (text: string) => {
-      if (!voiceEnabled) {
+      if (!voiceEnabledRef.current) {
         return;
       }
       void speakHybrid(text);
     },
-    [speakHybrid, voiceEnabled],
+    [speakHybrid],
   );
 
   const speakKey = useCallback(
@@ -93,17 +279,22 @@ export function CompanionVoiceProvider({ children }: { children: ReactNode }) {
   );
 
   const listenOnce = useCallback(async () => {
-    if (!voiceEnabled) {
+    if (!voiceEnabledRef.current) {
       return null;
     }
-    const result = await listen(language);
+    cancel();
+    const result = await listen(languageRef.current);
     return result?.transcript ?? null;
-  }, [language, listen, voiceEnabled]);
+  }, [cancel, listen]);
+
+  const isSpeaking = webSpeaking || bhashiniSpeaking;
 
   const value = useMemo<CompanionVoiceValue>(
     () => ({
       voiceEnabled,
       setVoiceEnabled,
+      slowVoice,
+      setSlowVoice,
       isSpeaking,
       isListening,
       speechAvailable,
@@ -111,11 +302,14 @@ export function CompanionVoiceProvider({ children }: { children: ReactNode }) {
       bhashiniAvailable,
       speakKey,
       speakText,
+      stopSpeaking: cancel,
       listenOnce,
     }),
     [
       voiceEnabled,
       setVoiceEnabled,
+      slowVoice,
+      setSlowVoice,
       isSpeaking,
       isListening,
       speechAvailable,
@@ -123,6 +317,7 @@ export function CompanionVoiceProvider({ children }: { children: ReactNode }) {
       bhashiniAvailable,
       speakKey,
       speakText,
+      cancel,
       listenOnce,
     ],
   );
@@ -164,6 +359,29 @@ export function useSpeakOnMount(key: MessageKey, delayMs = 600) {
   }, [delayMs, key, speakKey, voiceEnabled]);
 }
 
+/**
+ * Speaks once per browser tab session for a stable id (stops Home/Splash spam).
+ * Does not re-speak on remounts or language flicker within the same session.
+ */
+export function useSpeakOncePerSession(id: string, text: string, delayMs = 400) {
+  const { voiceEnabled, speakText } = useCompanionVoice();
+
+  useEffect(() => {
+    if (!voiceEnabled || !text.trim()) {
+      return undefined;
+    }
+    const storageKey = `smriti.spoke.${id}`;
+    if (window.sessionStorage.getItem(storageKey) === "1") {
+      return undefined;
+    }
+    const timer = window.setTimeout(() => {
+      window.sessionStorage.setItem(storageKey, "1");
+      speakText(text);
+    }, delayMs);
+    return () => window.clearTimeout(timer);
+  }, [delayMs, id, speakText, text, voiceEnabled]);
+}
+
 /** Speaks when visible instruction/nudge text changes (pair found, gentle retry, etc.). */
 export function useSpeakText(text: string, enabled = true, delayMs = 350) {
   const { voiceEnabled, speakText } = useCompanionVoice();
@@ -182,4 +400,10 @@ export function useSpeakText(text: string, enabled = true, delayMs = 350) {
     }, delayMs);
     return () => window.clearTimeout(timer);
   }, [delayMs, enabled, speakText, text, voiceEnabled]);
+}
+
+/** Stops any speech when the screen unmounts (route change). */
+export function useStopSpeechOnUnmount() {
+  const { stopSpeaking } = useCompanionVoice();
+  useEffect(() => () => stopSpeaking(), [stopSpeaking]);
 }

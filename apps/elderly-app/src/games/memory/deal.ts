@@ -1,6 +1,36 @@
-export type MotifId = "pot" | "calendar" | "tree" | "elephant" | "hills" | "bowl";
+import { itemArt, itemLabelKey, type CulturalItemId, type ItemArt } from "../../data/culturalItems";
+import type { MessageKey } from "../../i18n";
 
-export const MOTIFS: MotifId[] = ["pot", "calendar", "tree", "elephant", "hills", "bowl"];
+/**
+ * Gamosa Pairs: every tile is a festival or household object an elder in
+ * Assam has held — jaapi, dhol, gamosa, xorai, pepa… Twelve motifs so the
+ * hardest level (8 pairs) never repeats a picture.
+ */
+export type MotifId = CulturalItemId;
+
+export const MOTIFS: MotifId[] = [
+  "gamosa",
+  "jaapi",
+  "dhol",
+  "xorai",
+  "pepa",
+  "bota",
+  "teaCup",
+  "bananaLeaf",
+  "lamp",
+  "pot",
+  "elephant",
+  "hills",
+];
+
+/** Picture for a motif (sprite frame or inline SVG). */
+export function motifArt(motif: MotifId): ItemArt {
+  return itemArt(motif);
+}
+
+export function motifLabelKey(motif: MotifId): MessageKey {
+  return itemLabelKey(motif);
+}
 
 export type MemoryCard = {
   uid: string;
@@ -40,7 +70,10 @@ export function dealMemoryCards(motifs: MotifId[] = MOTIFS.slice(0, 4)): MemoryC
   }));
 }
 
-/** Mix icon motifs with caregiver-uploaded family photo pairs when available. */
+/**
+ * Mix icon motifs with caregiver-uploaded family photo pairs when available.
+ * A photo pair is two identical tiles of the same picture (object-fit crops).
+ */
 export function dealMemoryCardsMixed(
   pairCount: number,
   motifs: MotifId[],
@@ -48,7 +81,7 @@ export function dealMemoryCardsMixed(
 ): MemoryCard[] {
   const photoSlots = Math.min(photos.length, Math.max(0, Math.floor(pairCount / 2)));
   const iconPairs = Math.max(1, pairCount - photoSlots);
-  const iconMotifs = motifs.slice(0, Math.min(motifs.length, iconPairs));
+  const iconMotifs = shuffle(motifs).slice(0, Math.min(motifs.length, iconPairs));
   const photoPick = shuffle(photos).slice(0, photoSlots);
 
   const cards: MemoryCard[] = [];

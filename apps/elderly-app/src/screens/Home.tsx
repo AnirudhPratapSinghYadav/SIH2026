@@ -1,15 +1,18 @@
 import { Link } from "react-router-dom";
 
-import { AnalogClock } from "../components/AnalogClock";
 import { CompanionSit } from "../components/companion/CompanionSit";
-import { HillScene } from "../components/HillScene";
-import { Motif } from "../components/Motif";
+import { BellIcon, GamesIcon, GearIcon, MicIcon, MoonIcon, PhotoIcon, SunIcon } from "../components/icons";
 import { OfflineMark } from "../components/OfflineMark";
+import { SeasonChip } from "../components/SeasonChip";
+import { Tile } from "../components/Tile";
 import { useI18n } from "../context/LanguageContext";
+import { GAME_ASSETS } from "../data/gameAssets";
 import { useHomeReminder } from "../hooks/useHomeReminder";
 import { useNow } from "../hooks/useNow";
+import { useVoiceCommands } from "../hooks/useVoiceCommands";
+import { formatWhen } from "../lib/relativeDate";
 import { greetingKey } from "../store/sessionPrefs";
-import { useCompanionVoice, useSpeakText } from "../voice/CompanionVoice";
+import { useCompanionVoice, useSpeakOncePerSession } from "../voice/CompanionVoice";
 
 export function Home() {
   const { tx, language } = useI18n();
@@ -17,86 +20,123 @@ export function Home() {
   const reminder = useHomeReminder();
   const greet = greetingKey(clock.now.getHours());
   const { isSpeaking } = useCompanionVoice();
-  useSpeakText(`${tx(greet)} ${tx("homeGreeting")}`, true, 800);
+  const voice = useVoiceCommands();
+  const isNight = clock.now.getHours() >= 18 || clock.now.getHours() < 6;
+
+  // One short line once per session — never re-spoken when navigating back Home.
+  useSpeakOncePerSession("home", tx(greet), 500);
 
   return (
-    <main>
-      {/* Hill scene — softened with warm overlay */}
-      <div className="relative -mx-6 -mt-8 mb-6">
-        <div className="hill-window">
-          <HillScene />
-          {/* Warm gradient overlay at bottom for text readability */}
-          <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-warm-ivory/80 to-transparent" />
+    <main className="pb-4">
+      {/* Reality orientation card: greeting · weekday · date · time · next reminder */}
+      <section className="reality-card px-5 pb-5 pt-4" aria-live="polite">
+        <img src={GAME_ASSETS.hillLandscape} alt="" className="reality-art" aria-hidden="true" />
+        <div className="relative flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <CompanionSit speaking={isSpeaking} size="sm" />
+            <div className="min-w-0">
+              <p className="font-display text-h1 leading-tight">{tx(greet)}</p>
+              <p className="text-caption text-warm-muted">{tx("homeGreeting")}</p>
+              <SeasonChip className="relative mt-1" />
+            </div>
+          </div>
+          <Link
+            to="/settings"
+            className="pressable inline-flex min-h-tap min-w-tap shrink-0 items-center justify-center rounded-control bg-surface-2 text-warm-charcoal shadow-card"
+            aria-label={tx("settings")}
+          >
+            <GearIcon size={26} />
+          </Link>
         </div>
-        <Link
-          to="/settings"
-          className="pressable absolute right-4 top-4 inline-flex min-h-tap min-w-[96px] items-center justify-center gap-2 rounded-3xl bg-white/90 px-4 text-body shadow-card"
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="3" />
-            <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
-          </svg>
-          {tx("settings")}
-        </Link>
-      </div>
 
-      {/* Greeting section with companion */}
-      <div className="flex items-center gap-4">
-        <div className="shrink-0">
-          <CompanionSit speaking={isSpeaking} />
+        <div className="relative mt-4 flex items-end justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-button-label text-warm-charcoal">{clock.day}</p>
+            <p className="text-body text-warm-muted">{clock.date}</p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2 text-warm-charcoal">
+            <span className="text-olive-primary" aria-hidden="true">
+              {isNight ? <MoonIcon size={24} /> : <SunIcon size={24} />}
+            </span>
+            <time className="font-display text-clock tabular-nums" dateTime={clock.now.toISOString()}>
+              {clock.time}
+            </time>
+          </div>
         </div>
-        <div>
-          <p className="font-display text-h1">{tx(greet)}</p>
-          <p className="mt-1 text-body-lg text-warm-muted">{clock.day}</p>
-        </div>
-      </div>
 
-      {/* Date & time */}
-      <div className="mt-5 flex items-end justify-between gap-3">
-        <div>
-          <p className="text-body text-warm-muted">{clock.date}</p>
-          <OfflineMark />
-        </div>
-        <div className="text-center">
-          <AnalogClock time={clock.now} />
-          <p className="mt-2 text-caption text-warm-muted">{clock.time}</p>
-        </div>
-      </div>
-
-      <p className="mt-5 text-body-lg">{tx("homeGreeting")}</p>
-      <div className="gamosa-line my-5" />
-
-      {/* Reminder card */}
-      {reminder ? (
         <Link
           to="/reminders"
-          className="mb-6 block rounded-3xl border-l-[6px] border-amber-gentle bg-white px-6 py-5 shadow-card"
+          className={`pressable relative mt-4 flex min-h-tap items-center gap-3 rounded-control px-3 py-2 ${
+            reminder ? "bg-amber-soft" : "bg-olive-surface"
+          }`}
         >
-          <p className="text-caption text-warm-muted">{tx("nextReminder")}</p>
-          <p className="mt-1 text-button-label">{reminder.title}</p>
-          <p className="mt-1 text-body text-warm-muted">{reminder.timeLabel}</p>
+          <span className={reminder ? "text-amber-gentle" : "text-olive-primary"} aria-hidden="true">
+            <BellIcon size={26} />
+          </span>
+          <span className="min-w-0 flex-1">
+            {reminder ? (
+              <>
+                <span className="block truncate text-body font-semibold text-warm-charcoal">
+                  {tx("nextUp")}: {reminder.title}
+                </span>
+                <span className="block text-caption text-warm-muted">
+                  {formatWhen(reminder.scheduledTime, language, tx, clock.now)}
+                </span>
+              </>
+            ) : (
+              <span className="block text-body text-warm-charcoal">{tx("noRemindersToday")}</span>
+            )}
+          </span>
         </Link>
-      ) : (
-        <div className="mb-6 rounded-3xl bg-olive-surface px-6 py-5 text-center">
-          <p className="text-body-lg text-warm-muted">{tx("dayClear")}</p>
-        </div>
-      )}
+      </section>
 
-      {/* 3 main action tiles — large, warm, easy to tap */}
-      <div className="space-y-4">
-        <Link to="/games" className="pressable table-tile flex min-h-[112px] items-center gap-5 px-5">
-          <Motif id="cloth" className="h-20 w-20 shrink-0" />
-          <span className="text-button-label">{tx("playGame")}</span>
-        </Link>
-        <Link to="/memories" className="pressable table-tile flex min-h-[112px] items-center gap-5 px-5">
-          <Motif id="lamp" className="h-20 w-20 shrink-0" />
-          <span className="text-button-label">{tx("myMemories")}</span>
-        </Link>
-        <Link to="/reminders" className="pressable table-tile flex min-h-[112px] items-center gap-5 px-5">
-          <Motif id="tea" className="h-20 w-20 shrink-0" />
-          <span className="text-button-label">{tx("reminders")}</span>
-        </Link>
+      <OfflineMark />
+
+      {/* Three action tiles; Games is the single primary action */}
+      <div className="mt-5 grid gap-3">
+        <Tile to="/games" primary className="min-h-[96px]">
+          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-control bg-white/15" aria-hidden="true">
+            <GamesIcon size={34} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-button-label">{tx("playGame")}</span>
+            <span className="block text-caption text-white/85">{tx("chooseActivity")}</span>
+          </span>
+        </Tile>
+        <div className="grid grid-cols-2 gap-3">
+          <Tile to="/reminders" className="min-h-[104px] flex-col !items-start justify-center gap-2 py-3">
+            <span className="text-olive-primary" aria-hidden="true">
+              <BellIcon size={32} />
+            </span>
+            <span className="text-button-label leading-tight">{tx("reminders")}</span>
+          </Tile>
+          <Tile to="/memories" className="min-h-[104px] flex-col !items-start justify-center gap-2 py-3">
+            <span className="text-olive-primary" aria-hidden="true">
+              <PhotoIcon size={32} />
+            </span>
+            <span className="text-button-label leading-tight">{tx("myMemories")}</span>
+          </Tile>
+        </div>
       </div>
+
+      {voice.available ? (
+        <div className="mt-5">
+          <button
+            type="button"
+            className={`pressable flex min-h-tap-lg w-full items-center justify-center gap-3 rounded-card border-2 border-olive-primary bg-surface-2 px-4 text-button-label text-olive-primary ${
+              voice.isListening ? "mic-pulse" : ""
+            }`}
+            onClick={() => void voice.listen()}
+            disabled={voice.isListening}
+          >
+            <MicIcon size={26} />
+            {voice.isListening ? tx("listeningNow") : tx("tapToSpeak")}
+          </button>
+          <p className="mt-2 text-center text-caption text-warm-muted">
+            {voice.lastResult === "miss" ? tx("voiceNotUnderstood") : tx("voiceCommandHelp")}
+          </p>
+        </div>
+      ) : null}
     </main>
   );
 }

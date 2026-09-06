@@ -46,6 +46,12 @@ def _memory_item(row) -> SyncStatusMemoryItem:
         title=row.title,
         category=row.category,
         created_at=row.created_at.isoformat(),
+        media_type=row.media_type,
+        description=row.description,
+        people_tagged=list(row.people_tagged) if row.people_tagged else None,
+        year=row.year,
+        location=row.location,
+        prompt_text=row.prompt_text,
     )
 
 

@@ -87,6 +87,7 @@ export function toReminderRow(row: ApiReminder, now: Date): ReminderRow {
       scheduledTime: row.scheduled_time,
       lastAcknowledgedAt: row.last_acknowledged_at,
       isActive: row.is_active,
+      recurrenceRule: row.recurrence_rule,
     },
     now,
   );

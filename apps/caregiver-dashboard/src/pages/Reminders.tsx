@@ -9,27 +9,20 @@ import {
 } from "../api/reminders";
 import { CaregiverDataError } from "../components/CaregiverDataError";
 import { PageHeader } from "../components/PageHeader";
+import { ReminderWhenPicker } from "../components/ReminderWhenPicker";
 import { Skeleton } from "../components/Skeleton";
 import { StatTile } from "../components/StatTile";
-import { getReminderStatusLabel } from "../lib/reminderStatus";
-
-function toLocalInput(iso?: string): string {
-  if (!iso) {
-    return "";
-  }
-
-  const date = new Date(iso);
-
-  if (Number.isNaN(date.getTime())) {
-    return "";
-  }
-
-  const pad = (n: number) => String(n).padStart(2, "0");
-
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
-    date.getDate(),
-  )}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
+import {
+  getReminderStatusLabel,
+  normalizeRecurrence,
+  recurrenceLabel,
+  type RecurrenceRule,
+} from "../lib/reminderStatus";
+import {
+  isPastLocalInput,
+  isoToLocalInput,
+  localInputToIso,
+} from "../lib/reminderWhen";
 
 function isToday(iso?: string): boolean {
   if (!iso) {
@@ -68,11 +61,24 @@ export function Reminders() {
 
   const [title, setTitle] = useState("");
   const [when, setWhen] = useState("");
+  const [recurrence, setRecurrence] = useState<RecurrenceRule>("once");
   const [busy, setBusy] = useState(false);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editWhen, setEditWhen] = useState("");
+  const [editOriginalWhen, setEditOriginalWhen] = useState("");
+  const [editRecurrence, setEditRecurrence] = useState<RecurrenceRule>("once");
+
+  const createWhenIso = localInputToIso(when);
+  const createBlocked =
+    !title.trim() || !createWhenIso || isPastLocalInput(when);
+  const editWhenIso = localInputToIso(editWhen);
+  // Only a *changed* time must be in the future; renaming a past reminder is fine.
+  const editBlocked =
+    !editTitle.trim() ||
+    !editWhenIso ||
+    (editWhen !== editOriginalWhen && isPastLocalInput(editWhen));
 
   const [actionMessage, setActionMessage] = useState("");
 
@@ -94,7 +100,7 @@ export function Reminders() {
   async function onCreate(event: React.FormEvent) {
     event.preventDefault();
 
-    if (!title.trim() || !when || bundle?.source !== "live") {
+    if (createBlocked || !createWhenIso || bundle?.source !== "live") {
       return;
     }
 
@@ -104,7 +110,8 @@ export function Reminders() {
       userId: bundle.patientId,
       titleEn: title.trim(),
       type: "custom",
-      scheduledTime: new Date(when).toISOString(),
+      scheduledTime: createWhenIso,
+      recurrence,
     });
 
     setBusy(false);
@@ -113,6 +120,7 @@ export function Reminders() {
       setActionMessage("");
       setTitle("");
       setWhen("");
+      setRecurrence("once");
       await refresh();
     } else {
       setActionMessage(result.error.message);
@@ -127,14 +135,18 @@ export function Reminders() {
     id: string;
     title: string;
     scheduledTime?: string;
+    recurrenceRule?: string | null;
   }) {
     setEditingId(row.id);
     setEditTitle(row.title);
-    setEditWhen(toLocalInput(row.scheduledTime));
+    const local = isoToLocalInput(row.scheduledTime);
+    setEditWhen(local);
+    setEditOriginalWhen(local);
+    setEditRecurrence(normalizeRecurrence(row.recurrenceRule));
   }
 
   async function saveEdit(reminderId: string) {
-    if (!editTitle.trim() || !editWhen) {
+    if (editBlocked || !editWhenIso) {
       return;
     }
 
@@ -143,7 +155,9 @@ export function Reminders() {
     const result = await updateReminder({
       reminderId,
       titleEn: editTitle.trim(),
-      scheduledTime: new Date(editWhen).toISOString(),
+      // Sending an unchanged time would re-arm the reminder server-side.
+      scheduledTime: editWhen !== editOriginalWhen ? editWhenIso : undefined,
+      recurrenceRule: editRecurrence,
     });
 
     setBusy(false);
@@ -241,26 +255,23 @@ export function Reminders() {
           key={row.id}
           className="space-y-4 rounded-2xl border border-sand bg-white p-5 shadow-xs"
         >
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block text-sm font-medium text-deep-hill">
-              Title
-              <input
-                className="mt-1.5 w-full rounded-xl border border-sand bg-sand/20 px-3.5 py-2.5 focus:border-tea-garden focus:bg-white focus:outline-none focus:ring-1 focus:ring-tea-garden"
-                value={editTitle}
-                onChange={(event) => setEditTitle(event.target.value)}
-              />
-            </label>
+          <label className="block text-sm font-medium text-deep-hill">
+            Title
+            <input
+              className="mt-1.5 w-full rounded-xl border border-sand bg-sand/20 px-3.5 py-2.5 focus:border-tea-garden focus:bg-white focus:outline-none focus:ring-1 focus:ring-tea-garden"
+              value={editTitle}
+              onChange={(event) => setEditTitle(event.target.value)}
+            />
+          </label>
 
-            <label className="block text-sm font-medium text-deep-hill">
-              When
-              <input
-                type="datetime-local"
-                className="mt-1.5 w-full rounded-xl border border-sand bg-sand/20 px-3.5 py-2.5 focus:border-tea-garden focus:bg-white focus:outline-none focus:ring-1 focus:ring-tea-garden"
-                value={editWhen}
-                onChange={(event) => setEditWhen(event.target.value)}
-              />
-            </label>
-          </div>
+          <ReminderWhenPicker
+            idPrefix={`edit-${row.id}`}
+            when={editWhen}
+            onWhenChange={setEditWhen}
+            recurrence={editRecurrence}
+            onRecurrenceChange={setEditRecurrence}
+            disabled={busy}
+          />
 
           <div className="flex justify-end gap-3 border-t border-sand pt-3">
             <button
@@ -273,7 +284,7 @@ export function Reminders() {
 
             <button
               type="button"
-              disabled={busy || !editTitle.trim() || !editWhen}
+              disabled={busy || editBlocked}
               className="rounded-xl bg-tea-garden px-4 py-2 text-sm font-medium text-rice-white disabled:opacity-50"
               onClick={() => void saveEdit(row.id)}
             >
@@ -295,6 +306,15 @@ export function Reminders() {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <p className="font-semibold text-deep-hill">{row.title}</p>
+
+            {normalizeRecurrence(row.recurrenceRule) !== "once" ? (
+              <span
+                className="inline-flex items-center rounded-full border border-sand bg-sand/40 px-2 py-0.5 text-xs font-medium text-mist-blue"
+                title="Rolls forward automatically when marked done"
+              >
+                ↻ {recurrenceLabel(row.recurrenceRule)}
+              </span>
+            ) : null}
 
             {row.acknowledged ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-tea-garden/15 px-2.5 py-0.5 text-xs font-semibold text-tea-garden">
@@ -383,27 +403,24 @@ export function Reminders() {
           Add New Reminder
         </h2>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block text-sm font-medium text-deep-hill">
-            Title
-            <input
-              className="mt-1.5 w-full rounded-xl border border-sand bg-sand/20 px-3.5 py-2.5 focus:border-tea-garden focus:bg-white focus:outline-none focus:ring-1 focus:ring-tea-garden"
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder="Evening medicine"
-            />
-          </label>
+        <label className="block text-sm font-medium text-deep-hill">
+          Title
+          <input
+            className="mt-1.5 w-full rounded-xl border border-sand bg-sand/20 px-3.5 py-2.5 focus:border-tea-garden focus:bg-white focus:outline-none focus:ring-1 focus:ring-tea-garden"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder="Evening medicine"
+          />
+        </label>
 
-          <label className="block text-sm font-medium text-deep-hill">
-            When
-            <input
-              type="datetime-local"
-              className="mt-1.5 w-full rounded-xl border border-sand bg-sand/20 px-3.5 py-2.5 focus:border-tea-garden focus:bg-white focus:outline-none focus:ring-1 focus:ring-tea-garden"
-              value={when}
-              onChange={(event) => setWhen(event.target.value)}
-            />
-          </label>
-        </div>
+        <ReminderWhenPicker
+          idPrefix="create"
+          when={when}
+          onWhenChange={setWhen}
+          recurrence={recurrence}
+          onRecurrenceChange={setRecurrence}
+          disabled={busy || bundle.source !== "live"}
+        />
 
         {actionMessage ? (
           <p className="text-sm text-gamosa-red">{actionMessage}</p>
@@ -412,7 +429,7 @@ export function Reminders() {
         <div className="flex justify-end">
           <button
             type="submit"
-            disabled={busy || !title.trim() || !when}
+            disabled={busy || createBlocked}
             className="rounded-xl bg-gamosa-red px-5 py-2.5 text-sm font-medium text-rice-white shadow-xs transition-opacity hover:opacity-90 disabled:opacity-50"
           >
             {busy ? "Saving..." : "Add Reminder"}

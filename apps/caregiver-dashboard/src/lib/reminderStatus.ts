@@ -8,10 +8,41 @@ export type ReminderStatus =
   | "inactive"
   | "unknown";
 
+export type RecurrenceRule = "once" | "daily" | "weekly";
+
+export const RECURRENCE_OPTIONS: ReadonlyArray<{
+  value: RecurrenceRule;
+  label: string;
+}> = [
+  { value: "once", label: "Once" },
+  { value: "daily", label: "Daily" },
+  { value: "weekly", label: "Weekly" },
+];
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const RECURRENCE_PERIOD_MS: Record<Exclude<RecurrenceRule, "once">, number> = {
+  daily: DAY_MS,
+  weekly: 7 * DAY_MS,
+};
+
+export function normalizeRecurrence(rule?: string | null): RecurrenceRule {
+  const value = (rule ?? "").trim().toLowerCase();
+  return value === "daily" || value === "weekly" ? value : "once";
+}
+
+export function recurrenceLabel(rule?: string | null): string {
+  const normalized = normalizeRecurrence(rule);
+  return (
+    RECURRENCE_OPTIONS.find((option) => option.value === normalized)?.label ??
+    "Once"
+  );
+}
+
 export type ReminderStatusInput = {
   scheduledTime?: string | null;
   lastAcknowledgedAt?: string | null;
   isActive: boolean;
+  recurrenceRule?: string | null;
 };
 
 function parseTimestamp(value?: string | null): number | null {
@@ -22,11 +53,37 @@ function parseTimestamp(value?: string | null): number | null {
   return Number.isNaN(timestamp) ? null : timestamp;
 }
 
+/**
+ * Whether the *current* occurrence is acknowledged. For `once` any ack counts.
+ * For `daily`/`weekly` the backend rolls `scheduledTime` forward on ack, so the
+ * row is "acknowledged" only while the ack belongs to the slot just rolled
+ * past and the next slot has not arrived yet.
+ */
+export function isOccurrenceAcknowledged(
+  reminder: ReminderStatusInput,
+  now: Date = new Date(),
+): boolean {
+  const ack = parseTimestamp(reminder.lastAcknowledgedAt);
+  if (ack === null) {
+    return false;
+  }
+  const rule = normalizeRecurrence(reminder.recurrenceRule);
+  if (rule === "once") {
+    return true;
+  }
+  const scheduled = parseTimestamp(reminder.scheduledTime);
+  if (scheduled === null) {
+    return true;
+  }
+  const period = RECURRENCE_PERIOD_MS[rule];
+  return ack >= scheduled - period && now.getTime() < scheduled;
+}
+
 export function getReminderStatus(
   reminder: ReminderStatusInput,
   now: Date = new Date(),
 ): ReminderStatus {
-  if (reminder.lastAcknowledgedAt) {
+  if (isOccurrenceAcknowledged(reminder, now)) {
     return "acknowledged";
   }
   if (!reminder.isActive) {

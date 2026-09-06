@@ -41,6 +41,8 @@ class ReminderRow(BaseModel):
 class ReminderAckResponse(BaseModel):
     id: UUID
     last_acknowledged_at: datetime
+    scheduled_time: datetime | None = None
+    recurrence_rule: str | None = None
 
 
 class NextReminderResponse(BaseModel):

@@ -27,6 +27,8 @@ type OutboxItemBase = {
   userId: string;
   createdAt: string;
   attempts: number;
+  /** ISO time before which the item is skipped (exponential backoff). Absent = try now. */
+  nextAttemptAt?: string;
 };
 
 export type OutboxItem =
@@ -47,6 +49,9 @@ export type ReminderCacheRow = {
   scheduledTime: string;
   timeLabel: string;
   done: number;
+  /** once | daily | weekly — optional so older cached rows still type-check. */
+  recurrenceRule?: string;
+  lastAcknowledgedAt?: string | null;
   updatedAt: string;
 };
 

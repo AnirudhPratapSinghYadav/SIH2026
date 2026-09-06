@@ -12,13 +12,13 @@ export function LargeButton({
   ...props
 }: LargeButtonProps) {
   const tones = {
-    primary: "bg-olive-primary text-white shadow-button",
-    secondary: "bg-white text-olive-primary border-2 border-olive-primary",
-    quiet: "bg-white text-warm-charcoal border-2 border-warm-border",
+    primary: "bg-olive-primary text-white shadow-button active:bg-olive-deep",
+    secondary: "bg-surface-2 text-olive-primary border-2 border-olive-primary",
+    quiet: "bg-surface-2 text-warm-charcoal border-2 border-warm-border",
   };
   return (
     <button
-      className={`pressable min-h-tap-lg w-full rounded-3xl px-6 py-4 text-button-label ${tones[tone]} ${className}`}
+      className={`pressable flex min-h-tap-lg w-full items-center justify-center rounded-control px-3 py-3 text-center text-[0.95em] font-semibold leading-tight whitespace-normal break-words ${tones[tone]} ${className}`}
       {...props}
     >
       {children}

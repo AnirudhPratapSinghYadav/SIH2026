@@ -4,25 +4,41 @@
 
 /* ══════════════════════════════════════════════════════════════
    Smriti — Elderly App Design System
-   Warm · Soothing · Accessible · WCAG AAA
+   Warm Assam palette · Material 3 expressive motion · WCAG AAA text
+   Tokens live in tailwind.config.ts (contrast table at the top).
    ══════════════════════════════════════════════════════════════ */
 
-/* ── Root ── */
 :root {
-  color: #2b2620;
-  background: #fbf6ec;
+  --surface-1: #fbf6ec;
+  --surface-2: #ffffff;
+  --surface-3: #fffdf8;
+  --ink: #2b2620;
+  --ink-muted: #6b6156;
+  --line: #e3d9c4;
+  --olive: #2f6b41;
+  --olive-deep: #245234;
+  --amber: #d4913a;
+  --gamosa: #c0442e;
+  /* Festival tint (set from src/lib/season.ts); amber outside festival windows. */
+  --season-accent: #d4913a;
+  --ease-emphasized: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  color: var(--ink);
+  background: var(--surface-1);
   font-family: "Mukta", "Noto Sans", "Noto Sans Bengali", system-ui, sans-serif;
   font-size: 20px;
-  scroll-behavior: smooth;
+  line-height: 1.35;
   -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
 }
 
 html[lang="as"] {
-  font-family: "Mukta", "Nirmala UI", "Noto Sans Bengali", system-ui, sans-serif;
+  font-family: "Mukta", "Noto Sans Bengali", "Nirmala UI", system-ui, sans-serif;
 }
 
 html[lang="as"] .font-display {
-  font-family: "Mukta", "Nirmala UI", "Noto Sans Bengali", sans-serif;
+  font-family: "Mukta", "Noto Sans Bengali", "Nirmala UI", sans-serif;
 }
 
 html[data-size="large"] {
@@ -35,12 +51,17 @@ body,
   min-height: 100%;
 }
 
+html,
+body {
+  overflow-x: hidden;
+}
+
 body {
   margin: 0;
   background:
-    radial-gradient(ellipse at 18% 0%, rgba(212, 145, 58, 0.10), transparent 44%),
-    radial-gradient(ellipse at 100% 100%, rgba(47, 107, 65, 0.08), transparent 48%),
-    #fbf6ec;
+    radial-gradient(ellipse at 15% -5%, rgba(212, 145, 58, 0.14), transparent 46%),
+    radial-gradient(ellipse at 105% 100%, rgba(47, 107, 65, 0.10), transparent 50%),
+    var(--surface-1);
 }
 
 button,
@@ -48,122 +69,65 @@ input {
   font: inherit;
 }
 
-/* Focus-visible — warm olive ring for accessibility */
+button {
+  color: inherit;
+}
+
+img {
+  max-width: 100%;
+}
+
 :focus-visible {
-  outline: 3px solid rgba(47, 107, 65, 0.5);
-  outline-offset: 2px;
-  border-radius: 0.75rem;
+  outline: 3px solid rgba(47, 107, 65, 0.55);
+  outline-offset: 3px;
+  border-radius: 16px;
 }
 
-/* ── Layout backgrounds ── */
+/* ── App shell ──
+   Woven "gamosa" hairline at the very top gives the app an official, civic
+   feel without a heavy header. The cloth texture is a faint vertical weave. */
 .cloth-bg {
-  min-height: 100vh;
-  background-color: transparent;
-  background-image:
-    repeating-linear-gradient(
-      90deg,
-      transparent,
-      transparent 47px,
-      rgba(192, 68, 46, 0.015) 47px,
-      rgba(192, 68, 46, 0.015) 48px
-    );
-}
-
-.splash-root {
-  min-height: 100vh;
-  overflow: hidden;
   position: relative;
-}
-
-.splash-sky {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-/* ── HillScene ── */
-.hill-window {
-  position: relative;
-  height: 10rem;
-  overflow: hidden;
-  border-radius: 0 0 1.75rem 1.75rem;
-}
-
-.hill-window img,
-.hill-window svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 240%;
-  top: -8%;
-}
-
-.hill-drift {
-  animation: hill-drift 14s ease-in-out infinite alternate;
-}
-
-@keyframes hill-drift {
-  from {
-    transform: scale(1.02) translateY(0);
-  }
-  to {
-    transform: scale(1.05) translateY(-6px);
-  }
-}
-
-/* ── Splash mist ── */
-.splash-mist {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(122, 112, 98, 0.10) 0%,
-    rgba(251, 246, 236, 0) 38%,
-    rgba(122, 112, 98, 0.14) 100%
+  min-height: 100vh;
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent,
+    transparent 47px,
+    rgba(192, 68, 46, 0.018) 47px,
+    rgba(192, 68, 46, 0.018) 48px
   );
-  animation: mist-breathe 6s ease-in-out infinite;
 }
 
-@keyframes mist-breathe {
-  0%,
-  100% {
-    opacity: 0.55;
-  }
-  50% {
-    opacity: 0.85;
-  }
-}
-
-/* ── Companion track (splash) ── */
-.companion-track {
-  position: absolute;
+.cloth-bg::before {
+  content: "";
+  position: fixed;
+  top: 0;
   left: 0;
   right: 0;
-  bottom: 26%;
-  z-index: 1;
-  height: 11rem;
-  pointer-events: none;
+  height: 6px;
+  z-index: 40;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--gamosa) 0 14px,
+    var(--surface-1) 14px 18px,
+    var(--gamosa) 18px 28px,
+    var(--ink) 28px 31px,
+    var(--surface-1) 31px 35px
+  );
 }
 
-.splash-path {
-  bottom: 22%;
+.page-shell {
+  width: 100%;
+  max-width: 28rem;
+  margin: 0 auto;
+  min-height: 100vh;
+  padding: 1.25rem 1rem 2rem;
+  overflow-x: hidden;
 }
 
-/* ── Page transition ── */
-.page-enter {
-  animation: page-enter 250ms ease-out;
-}
-
-@keyframes page-enter {
-  from {
-    opacity: 0;
-    transform: translateY(10px) translateX(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) translateX(0);
+@media (min-width: 640px) {
+  .page-shell {
+    padding: 1.5rem 1.25rem 2.5rem;
   }
 }
 
@@ -171,19 +135,19 @@ input {
 .gamosa-line {
   height: 5px;
   border-radius: 999px;
-  opacity: 0.7;
+  opacity: 0.75;
   background: repeating-linear-gradient(
     90deg,
-    #c0442e 0 9px,
-    #fbf6ec 9px 13px,
-    #c0442e 13px 18px,
-    #2b2620 18px 20px
+    var(--gamosa) 0 9px,
+    var(--surface-1) 9px 13px,
+    var(--gamosa) 13px 18px,
+    var(--ink) 18px 20px
   );
 }
 
 .gamosa-draw {
   transform-origin: left center;
-  animation: draw-line 1.7s ease-in-out forwards;
+  animation: draw-line 1.4s var(--ease-emphasized) forwards;
 }
 
 @keyframes draw-line {
@@ -195,50 +159,87 @@ input {
   }
 }
 
-/* ── Game instructions ── */
+/* ── Game instruction ── */
 .instruction {
-  min-height: 3.4rem;
-  margin: 0 0 1.15rem;
-  font-size: 1.25rem;
-  line-height: 1.5;
+  min-height: 3.2rem;
+  margin: 0 0 1rem;
+  font-size: 1.15rem;
+  line-height: 1.4;
+  max-width: 60ch;
 }
 
-/* ── Surfaces & cards ── */
+/* ── Surfaces ── */
 .surface {
-  background: #ffffff;
-  border-radius: 1.75rem;
+  background: var(--surface-2);
+  border-radius: 24px;
   box-shadow: 0 6px 20px rgba(43, 38, 32, 0.06);
 }
 
 .table-tile {
-  background: #ffffff;
-  border-radius: 1.75rem;
+  background: var(--surface-2);
+  border-radius: 24px;
   box-shadow: 0 6px 20px rgba(43, 38, 32, 0.06);
   transition: box-shadow 200ms ease, transform 200ms ease;
 }
 
-.table-tile:hover {
-  box-shadow: 0 8px 28px rgba(43, 38, 32, 0.10);
-}
-
 .card-gentle {
-  background: #ffffff;
-  border-radius: 1.5rem;
-  border: 1.5px solid #e3d9c4;
+  background: var(--surface-2);
+  border-radius: 24px;
+  border: 1.5px solid var(--line);
   box-shadow: 0 4px 16px rgba(43, 38, 32, 0.05);
 }
 
-/* ── Pressable interaction ── */
+.card-elevated {
+  background: var(--surface-3);
+  border-radius: 24px;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 10px 30px rgba(43, 38, 32, 0.10);
+}
+
+/* Reality orientation card — the one glanceable block on Home */
+.reality-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(255, 253, 248, 0.98)),
+    var(--surface-3);
+  border: 1.5px solid var(--line);
+  box-shadow: 0 10px 30px rgba(43, 38, 32, 0.08);
+}
+
+.reality-card::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--olive), var(--amber));
+  opacity: 0.85;
+}
+
+.reality-art {
+  position: absolute;
+  right: -1rem;
+  top: -0.5rem;
+  width: 11rem;
+  opacity: 0.16;
+  pointer-events: none;
+  mask-image: linear-gradient(to left, #000 40%, transparent);
+  -webkit-mask-image: linear-gradient(to left, #000 40%, transparent);
+}
+
+/* ── Pressable ── tile press: scale 0.97, spring, 100 ms */
 .pressable {
   transition:
-    transform 120ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    transform 100ms var(--ease-spring),
     box-shadow 200ms ease-in-out,
-    background-color 200ms ease-in-out;
+    background-color 200ms ease-in-out,
+    border-color 200ms ease-in-out;
   cursor: pointer;
 }
 
 .pressable:hover {
-  transform: scale(1.02);
   box-shadow: 0 4px 12px rgba(43, 38, 32, 0.08);
 }
 
@@ -247,15 +248,21 @@ input {
   box-shadow: 0 2px 8px rgba(43, 38, 32, 0.04);
 }
 
-/* ── Bloom (appear) animation ── */
+.pressable:disabled {
+  cursor: default;
+  opacity: 0.6;
+  transform: none;
+}
+
+/* ── Appear ── */
 .bloom {
-  animation: bloom 320ms ease-in-out;
+  animation: bloom 320ms var(--ease-emphasized);
 }
 
 @keyframes bloom {
   from {
     opacity: 0;
-    transform: scale(0.55);
+    transform: scale(0.6);
   }
   to {
     opacity: 1;
@@ -263,49 +270,71 @@ input {
   }
 }
 
-/* ── Game feedback ── */
+/* ── Answer feedback ──
+   Correct: bloom 1 → 1.08 → 1 over 400 ms + gamosa glow ring (the single reward accent).
+   Wrong:   horizontal shake ±6 px, 3 cycles, 300 ms, amber tint (never red). */
 .glow-correct {
-  animation: glow-correct 600ms ease-out;
+  animation: glow-correct 400ms var(--ease-emphasized);
 }
 
 @keyframes glow-correct {
   0% {
-    box-shadow: 0 0 0 0 rgba(74, 140, 92, 0);
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(192, 68, 46, 0);
   }
-  40% {
-    box-shadow: 0 0 0 8px rgba(74, 140, 92, 0.30);
+  45% {
+    transform: scale(1.08);
+    box-shadow: 0 0 0 8px rgba(192, 68, 46, 0.32);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(74, 140, 92, 0);
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(192, 68, 46, 0);
   }
 }
 
 .nudge-wrong {
-  animation: nudge-wrong 400ms ease-in-out;
+  animation: nudge-wrong 300ms ease-in-out;
 }
 
 @keyframes nudge-wrong {
-  0%, 100% {
+  0%,
+  100% {
     transform: translateX(0);
-    background-color: inherit;
   }
-  20% {
-    transform: translateX(-4px);
-    background-color: rgba(212, 145, 58, 0.08);
+  16% {
+    transform: translateX(-6px);
+    background-color: rgba(212, 145, 58, 0.16);
   }
-  40% {
-    transform: translateX(4px);
+  33% {
+    transform: translateX(6px);
   }
-  60% {
-    transform: translateX(-2px);
+  50% {
+    transform: translateX(-6px);
+    background-color: rgba(212, 145, 58, 0.16);
   }
-  80% {
-    transform: translateX(2px);
-    background-color: rgba(212, 145, 58, 0.04);
+  66% {
+    transform: translateX(6px);
+  }
+  83% {
+    transform: translateX(-3px);
   }
 }
 
-/* ── Loading pulse ── */
+.ring-reward {
+  box-shadow: 0 0 0 6px rgba(192, 68, 46, 0.22);
+  animation: ring-reward 900ms var(--ease-emphasized);
+}
+
+@keyframes ring-reward {
+  from {
+    box-shadow: 0 0 0 0 rgba(192, 68, 46, 0);
+  }
+  to {
+    box-shadow: 0 0 0 6px rgba(192, 68, 46, 0.22);
+  }
+}
+
+/* ── Loading ── */
 .loading-pulse {
   width: 48px;
   height: 48px;
@@ -315,7 +344,8 @@ input {
 }
 
 @keyframes loading-pulse {
-  0%, 100% {
+  0%,
+  100% {
     transform: scale(0.85);
     opacity: 0.5;
   }
@@ -325,23 +355,24 @@ input {
   }
 }
 
-/* ── Breathing circle (voice assistant) ── */
+/* ── Listening indicator ── */
 .breathing-circle {
   width: 96px;
   height: 96px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(47, 107, 65, 0.20) 0%, rgba(47, 107, 65, 0.05) 70%);
-  border: 2.5px solid rgba(47, 107, 65, 0.30);
+  background: radial-gradient(circle, rgba(47, 107, 65, 0.2) 0%, rgba(47, 107, 65, 0.05) 70%);
+  border: 2.5px solid rgba(47, 107, 65, 0.3);
   animation: breathing 3.5s ease-in-out infinite;
 }
 
 .breathing-circle.is-active {
-  background: radial-gradient(circle, rgba(47, 107, 65, 0.30) 0%, rgba(47, 107, 65, 0.08) 70%);
-  border-color: rgba(47, 107, 65, 0.50);
+  background: radial-gradient(circle, rgba(47, 107, 65, 0.3) 0%, rgba(47, 107, 65, 0.08) 70%);
+  border-color: rgba(47, 107, 65, 0.5);
 }
 
 @keyframes breathing {
-  0%, 100% {
+  0%,
+  100% {
     transform: scale(1);
     opacity: 0.7;
   }
@@ -351,17 +382,70 @@ input {
   }
 }
 
-/* ── Companion animations ── */
+.mic-pulse {
+  animation: mic-pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes mic-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(47, 107, 65, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 12px rgba(47, 107, 65, 0);
+  }
+}
+
+/* ── Companion (dadu_v2 / dadi_v2) ──
+   Idle: breathing loop 1 → 1.015 → 1, 3 s. Speaking: mouth pulse driven by isSpeaking. */
+.companion-sit-breathe {
+  animation: companion-sit-breathe 3s ease-in-out infinite;
+}
+
+@keyframes companion-sit-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.015);
+  }
+}
+
+.companion-speaking img {
+  animation: companion-mouth 420ms ease-in-out infinite;
+}
+
+@keyframes companion-mouth {
+  0%,
+  100% {
+    transform: scale(1) translateY(0);
+  }
+  40% {
+    transform: scale(1.02, 0.985) translateY(-1px);
+  }
+  60% {
+    transform: scale(0.995, 1.01) translateY(0);
+  }
+}
+
+.companion-enter {
+  animation: companion-enter 420ms var(--ease-emphasized);
+}
+
+@keyframes companion-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .companion-walk {
   animation: companion-step 3.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-
-.companion-bob {
-  animation: companion-bob 760ms ease-in-out infinite;
-}
-
-.companion-sway {
-  animation: companion-sway 3.6s ease-in-out infinite;
 }
 
 @keyframes companion-step {
@@ -370,6 +454,34 @@ input {
   }
   to {
     transform: translateX(calc(100vw - 9rem));
+  }
+}
+
+.companion-bob {
+  animation: companion-bob 760ms ease-in-out infinite;
+}
+
+@keyframes companion-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.companion-sway {
+  animation: companion-sway 3.6s ease-in-out infinite;
+}
+
+@keyframes companion-sway {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-1.2deg);
   }
 }
 
@@ -403,91 +515,30 @@ input {
   }
 }
 
-.companion-sit-breathe {
-  animation: companion-sit-breathe 4.2s ease-in-out infinite;
+.companion-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 26%;
+  z-index: 1;
+  height: 11rem;
+  pointer-events: none;
 }
 
-@keyframes companion-sit-breathe {
-  0%,
-  100% {
-    transform: translateY(0) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-4px) rotate(1deg);
-  }
-}
-
-.companion-speaking img {
-  animation: companion-mouth 480ms ease-in-out infinite;
-}
-
-@keyframes companion-mouth {
-  0%,
-  100% {
-    transform: scale(1) translateY(0);
-  }
-  40% {
-    transform: scale(1.015, 0.985) translateY(-1px);
-  }
-  60% {
-    transform: scale(0.995, 1.01) translateY(0);
-  }
-}
-
-.companion-enter {
-  animation: companion-enter 420ms ease-in-out;
-}
-
-@keyframes companion-enter {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes companion-sway {
-  0%,
-  100% {
-    transform: rotate(0deg);
-  }
-  50% {
-    transform: rotate(-1.2deg);
-  }
-}
-
-@keyframes companion-bob {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-3px);
-  }
-}
-
-/* ── Game companion (fixed position) ── */
+/* In-game companion sits in the bottom-right corner, out of the tap zone */
 .game-companion {
   position: fixed;
-  right: 0.25rem;
+  right: 0.5rem;
   bottom: 0.75rem;
-  width: 5.5rem;
-  opacity: 0.88;
+  width: 4.5rem;
+  opacity: 0.9;
   pointer-events: none;
   z-index: 5;
 }
 
-.game-companion svg {
-  height: 5.25rem;
-  width: auto;
-}
-
 @media (min-width: 28rem) {
   .game-companion {
-    right: calc(50% - 13.5rem);
+    right: calc(50% - 14rem);
   }
 }
 
@@ -499,16 +550,272 @@ input {
 .game-scene-arithmetic,
 .game-scene-path-maze,
 .game-scene-face-recall {
-  background:
-    radial-gradient(ellipse at 50% 0%, rgba(212, 145, 58, 0.06), transparent 55%),
-    #fbf6ec;
+  padding-bottom: 5.5rem; /* room for the companion */
 }
 
-/* ── Maze cells ── */
-.maze-cell {
-  border-radius: 0.75rem;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(47, 107, 65, 0.12);
+/* ── Season chip (Home + GameSelect) ── */
+.season-chip {
+  color: var(--ink);
+  background: rgba(212, 145, 58, 0.14);
+  background: color-mix(in srgb, var(--season-accent) 14%, var(--surface-2));
+  border: 1.5px solid var(--season-accent);
+}
+
+.season-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--season-accent);
+  flex-shrink: 0;
+}
+
+/* Game tile already played today — a quiet olive frame, never a score. */
+.tile-done {
+  border-color: rgba(47, 107, 65, 0.45) !important;
+  background:
+    linear-gradient(180deg, rgba(47, 107, 65, 0.05), rgba(47, 107, 65, 0.02)),
+    var(--surface-2);
+}
+
+/* ── Memory match tiles ── */
+.tile-back {
+  background: repeating-linear-gradient(45deg, var(--olive) 0 6px, var(--surface-1) 6px 10px);
+}
+
+/* Gamosa Pairs: the tile back is a woven gamosa — ivory cloth, red end borders. */
+.tile-back-gamosa {
+  background:
+    linear-gradient(180deg, var(--gamosa) 0 14%, transparent 14% 86%, var(--gamosa) 86%),
+    repeating-linear-gradient(90deg, transparent 0 6px, rgba(192, 68, 46, 0.12) 6px 8px),
+    var(--surface-1);
+  border: 2px solid rgba(192, 68, 46, 0.55);
+}
+
+.tile-flip {
+  perspective: 900px;
+  background: transparent;
+  padding: 0;
+  border-radius: 20px;
+}
+
+.tile-flip-inner {
+  display: grid;
+  min-height: 96px;
+  transform-style: preserve-3d;
+  transition: transform 320ms var(--ease-emphasized);
+}
+
+.tile-flip-inner.tile-compact,
+.tile-flip-inner.tile-compact .tile-flip-face {
+  min-height: 76px;
+}
+
+.tile-flip-inner.is-up {
+  transform: rotateY(180deg);
+}
+
+.tile-flip-face {
+  grid-area: 1 / 1;
+  display: flex;
+  min-height: 96px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 20px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.tile-front {
+  position: relative;
+  transform: rotateY(180deg);
+  background: var(--surface-2);
+  box-shadow: 0 6px 20px rgba(43, 38, 32, 0.06);
+}
+
+.tile-matched {
+  box-shadow: 0 0 0 3px rgba(47, 107, 65, 0.55);
+}
+
+.tile-check {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  display: flex;
+  width: 26px;
+  height: 26px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--olive);
+}
+
+.pair-bloom .tile-front {
+  box-shadow: 0 0 0 4px rgba(192, 68, 46, 0.32);
+}
+
+/* ── Progress dots ── */
+.dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--line);
+  transition: background 300ms ease, transform 300ms ease;
+}
+
+.dot-on {
+  background: var(--olive);
+  transform: scale(1.1);
+}
+
+/* ── Attention beds (min 72 px targets, fits 2 cols at 360 px) ── */
+.garden-bed {
+  min-height: 120px;
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse at 50% 90%, rgba(47, 107, 65, 0.24), transparent 55%),
+    var(--surface-2);
+  box-shadow: inset 0 -16px 0 rgba(47, 107, 65, 0.12);
+  border: 2px solid transparent;
+}
+
+.garden-bed-active {
+  border-color: rgba(212, 145, 58, 0.75);
+  box-shadow:
+    inset 0 -16px 0 rgba(47, 107, 65, 0.12),
+    0 0 0 4px rgba(212, 145, 58, 0.25);
+}
+
+.garden-seed {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: rgba(47, 107, 65, 0.18);
+}
+
+/* Tea Leaf Picking: each slot is a rounded tea bush. */
+.tea-bush {
+  background:
+    radial-gradient(ellipse at 50% 100%, rgba(47, 107, 65, 0.34), transparent 62%),
+    radial-gradient(circle at 20% 30%, rgba(74, 140, 92, 0.16), transparent 40%),
+    radial-gradient(circle at 80% 35%, rgba(74, 140, 92, 0.16), transparent 40%),
+    var(--surface-2);
+  box-shadow: inset 0 -18px 0 rgba(47, 107, 65, 0.16);
+}
+
+/* ── Way Home: village field behind the path grid ── */
+.village-field {
+  padding: 0.5rem;
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(74, 140, 92, 0.18), transparent 60%),
+    repeating-linear-gradient(0deg, rgba(47, 107, 65, 0.06) 0 8px, transparent 8px 16px),
+    rgba(47, 107, 65, 0.08);
+  border: 1.5px solid rgba(47, 107, 65, 0.16);
+}
+
+.maze-cell-home {
+  background: rgba(255, 253, 248, 0.98);
+  border-color: rgba(192, 68, 46, 0.5);
+}
+
+/* ── Path maze ── */
+.maze-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  padding-bottom: 0.25rem;
+}
+
+.maze-cell,
+.maze-cell-preview,
+.maze-cell-walked,
+.maze-cell-hint {
+  border: 2px solid rgba(47, 107, 65, 0.14);
+  background: rgba(255, 255, 255, 0.82);
+  color: var(--ink);
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.maze-cell-preview {
+  background: rgba(212, 145, 58, 0.28);
+  border-color: rgba(212, 145, 58, 0.7);
+}
+
+.maze-cell-walked {
+  background: var(--olive);
+  border-color: var(--olive);
+  color: #fff;
+}
+
+.maze-cell-hint {
+  border-color: rgba(212, 145, 58, 0.9);
+  box-shadow: 0 0 0 4px rgba(212, 145, 58, 0.25);
+  animation: hint-pulse 1.2s ease-in-out infinite;
+}
+
+.maze-cell-here {
+  box-shadow: 0 0 0 4px rgba(47, 107, 65, 0.35);
+}
+
+.maze-dot {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.85;
+}
+
+@keyframes hint-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px rgba(212, 145, 58, 0.2);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(212, 145, 58, 0.35);
+  }
+}
+
+/* ── Photos ── */
+.photo-plate {
+  display: flex;
+  min-height: 200px;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-2);
+  border: 6px solid var(--surface-1);
+  outline: 3px solid rgba(192, 68, 46, 0.5);
+  border-radius: 20px;
+  box-shadow: 0 8px 24px rgba(43, 38, 32, 0.06);
+}
+
+.photo-frame {
+  min-height: 200px;
+  border-radius: 20px;
+  background:
+    linear-gradient(var(--surface-1), var(--surface-1)) padding-box,
+    repeating-linear-gradient(
+      90deg,
+      var(--gamosa) 0 9px,
+      var(--surface-1) 9px 13px,
+      var(--gamosa) 13px 18px,
+      var(--ink) 18px 20px
+    ) border-box;
+  border: 6px solid transparent;
+}
+
+.scene-art {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* ── Analog clock ── */
+.clock-face {
+  width: 7.4rem;
+  height: 7.4rem;
+  overflow: visible;
+  filter: drop-shadow(0 6px 0 rgba(43, 38, 32, 0.05));
 }
 
 /* ── Steam (tea icon) ── */
@@ -534,208 +841,48 @@ input {
   }
 }
 
-/* ── Memory match tiles ── */
-.tile-back {
-  background:
-    repeating-linear-gradient(
-      45deg,
-      #2f6b41 0 6px,
-      #fbf6ec 6px 10px
-    );
-}
-
-.tile-flip {
-  perspective: 900px;
-  background: transparent;
-  padding: 0;
-}
-
-.tile-flip-inner {
-  display: grid;
-  min-height: 132px;
-  transform-style: preserve-3d;
-  transition: transform 360ms ease-in-out;
-}
-
-.tile-flip-inner.is-up {
-  transform: rotateY(180deg);
-}
-
-.tile-flip-face {
-  grid-area: 1 / 1;
-  display: flex;
-  min-height: 132px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 1.5rem;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-}
-
-.tile-front {
-  transform: rotateY(180deg);
-  background: #ffffff;
-  box-shadow: 0 6px 20px rgba(43, 38, 32, 0.06);
-}
-
-.pair-bloom .tile-front {
-  box-shadow: 0 0 0 4px rgba(47, 107, 65, 0.30);
-  animation: pair-bloom 300ms ease-in-out;
-}
-
-@keyframes pair-bloom {
-  from {
-    box-shadow: 0 0 0 0 rgba(47, 107, 65, 0.05);
-  }
-  to {
-    box-shadow: 0 0 0 4px rgba(47, 107, 65, 0.30);
-  }
-}
-
-/* ── Progress dots ── */
-.dot {
-  width: 18px;
-  height: 18px;
-  border-radius: 999px;
-  background: #e3d9c4;
-  transition: background 300ms ease, transform 300ms ease;
-}
-
-.dot-on {
-  background: #2f6b41;
-  transform: scale(1.1);
-}
-
-/* ── Analog clock ── */
-.clock-face {
-  width: 7.4rem;
-  height: 7.4rem;
-  overflow: visible;
-  filter: drop-shadow(0 6px 0 rgba(43, 38, 32, 0.05));
-}
-
-/* ── Garden bed (attention game) ── */
-.garden-bed {
-  min-height: 156px;
-  border-radius: 1.5rem;
-  background:
-    radial-gradient(ellipse at 50% 88%, rgba(47, 107, 65, 0.28), transparent 52%),
-    #ffffff;
-  box-shadow: inset 0 -20px 0 rgba(47, 107, 65, 0.12);
-}
-
-/* ── Photo display ── */
-.photo-plate {
-  display: flex;
-  min-height: 220px;
-  align-items: center;
-  justify-content: center;
-  background: #ffffff;
-  border: 8px solid #fbf6ec;
-  outline: 4px solid rgba(192, 68, 46, 0.5);
-  border-radius: 1.25rem;
-  box-shadow: 0 8px 24px rgba(43, 38, 32, 0.06);
-}
-
-.photo-frame {
-  min-height: 220px;
-  border-radius: 1.25rem;
-  background:
-    linear-gradient(#fbf6ec, #fbf6ec) padding-box,
-    repeating-linear-gradient(
-      90deg,
-      #c0442e 0 9px,
-      #fbf6ec 9px 13px,
-      #c0442e 13px 18px,
-      #2b2620 18px 20px
-    ) border-box;
-  border: 6px solid transparent;
-}
-
-.scene-art {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-/* ── Success celebration (subtle dots) ── */
-.success-dots {
-  position: relative;
-  overflow: hidden;
-}
-
-.success-dots::before,
-.success-dots::after {
-  content: "";
-  position: absolute;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  animation: float-dot 3s ease-in-out infinite;
-}
-
-.success-dots::before {
-  left: 30%;
-  bottom: 0;
-  background: rgba(47, 107, 65, 0.25);
-}
-
-.success-dots::after {
-  left: 65%;
-  bottom: 0;
-  background: rgba(212, 145, 58, 0.25);
-  animation-delay: 0.8s;
-}
-
-@keyframes float-dot {
-  0% {
-    transform: translateY(0);
-    opacity: 0;
-  }
-  20% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(-80px);
-    opacity: 0;
-  }
-}
-
-/* ── Reduced motion ── */
+/* ── Reduced motion: keep only functional state changes ── */
 @media (prefers-reduced-motion: reduce) {
-  .companion-walk {
-    animation: none;
-    transform: translateX(36%);
-  }
-
-  .companion-bob,
-  .companion-enter,
-  .page-enter,
-  .gamosa-draw,
-  .bloom,
-  .steam,
-  .steam-late,
-  .tile-flip-inner,
-  .pair-bloom .tile-front,
-  .breathing-circle,
-  .loading-pulse,
-  .glow-correct,
-  .nudge-wrong,
-  .success-dots::before,
-  .success-dots::after {
-    animation: none;
-    transition: none;
-  }
-
-  .breathing-circle {
-    border: 3px solid rgba(47, 107, 65, 0.40);
-  }
-
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .companion-walk {
+    animation: none;
+    transform: translateX(36%);
+  }
+
+  .pressable:active {
+    transform: none;
+    opacity: 0.7;
+  }
+
+  .glow-correct {
+    animation: none;
+    box-shadow: 0 0 0 4px rgba(192, 68, 46, 0.4);
+  }
+
+  .nudge-wrong {
+    animation: none;
+    background-color: rgba(212, 145, 58, 0.2) !important;
+    border-color: var(--amber) !important;
+  }
+
+  .maze-cell-hint {
+    animation: none;
+    box-shadow: 0 0 0 5px rgba(212, 145, 58, 0.4);
+  }
+
+  .breathing-circle {
+    border: 3px solid rgba(47, 107, 65, 0.4);
+  }
+
+  .tile-flip-inner {
+    transition: none;
   }
 }

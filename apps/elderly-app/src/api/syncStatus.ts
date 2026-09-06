@@ -17,6 +17,12 @@ export type SyncStatusMemory = {
   title: Record<string, string>;
   category: string;
   created_at: string;
+  media_type?: string | null;
+  description?: string | null;
+  people_tagged?: string[] | null;
+  year?: number | null;
+  location?: string | null;
+  prompt_text?: Record<string, string> | null;
 };
 
 export type SyncStatusResponse = {
@@ -76,12 +82,21 @@ function parseMemory(value: unknown): SyncStatusMemory | null {
   ) {
     return null;
   }
+  const peopleTagged = Array.isArray(value.people_tagged)
+    ? value.people_tagged.filter((name): name is string => typeof name === "string" && name.length > 0)
+    : null;
   return {
     id: value.id,
     media_url: value.media_url,
     title: value.title as Record<string, string>,
     category: value.category,
     created_at: value.created_at,
+    media_type: typeof value.media_type === "string" ? value.media_type : null,
+    description: typeof value.description === "string" ? value.description : null,
+    people_tagged: peopleTagged && peopleTagged.length ? peopleTagged : null,
+    year: typeof value.year === "number" ? value.year : null,
+    location: typeof value.location === "string" ? value.location : null,
+    prompt_text: isRecord(value.prompt_text) ? (value.prompt_text as Record<string, string>) : null,
   };
 }
 

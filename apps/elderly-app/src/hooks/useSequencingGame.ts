@@ -2,27 +2,53 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { useI18n } from "../context/LanguageContext";
-import { shuffle } from "../games/memory";
-import { TEA_STEPS, type TeaStepId } from "../games/Sequencing/steps";
+import {
+  SEQUENCES,
+  sequenceForDay,
+  shuffleOutOfOrder,
+  stepsForLevel,
+  type SeqStep,
+  type SeqStepId,
+} from "../games/Sequencing/steps";
 import { useAdaptiveDifficulty } from "./useAdaptiveDifficulty";
+import { useFeedback } from "./useFeedback";
 import { useGameSession } from "./useGameSession";
+import { useRegisterGameQuit } from "./useRegisterGameQuit";
 
+/** Sequencing — put a real daily activity (make the tea, get ready for Bihu, the morning) in order. */
 export function useSequencingGame() {
   const { tx } = useI18n();
   const navigate = useNavigate();
   const adaptive = useAdaptiveDifficulty("sequencing");
   const { markStarted, recordResult, elapsedSec } = useGameSession();
+  const { feedback, correct, wrong } = useFeedback();
   const [progress, setProgress] = useState(0);
   const [nudge, setNudge] = useState("");
-  const [celebrate, setCelebrate] = useState(false);
+  const [wrongStep, setWrongStep] = useState<SeqStepId | null>(null);
   const errors = useRef(0);
   const finished = useRef(false);
 
-  const steps = useMemo(
-    () => TEA_STEPS.slice(0, adaptive.stepCount),
-    [adaptive.stepCount],
+  const sequence = useMemo(
+    () => SEQUENCES[sequenceForDay(new Date(), adaptive.difficulty)],
+    [adaptive.difficulty],
   );
-  const [order, setOrder] = useState<TeaStepId[]>([]);
+  const steps = useMemo(
+    () => stepsForLevel(sequence, adaptive.stepCount),
+    [adaptive.stepCount, sequence],
+  );
+  const [order, setOrder] = useState<SeqStep[]>([]);
+
+  useRegisterGameQuit({
+    gameType: "sequencing",
+    gamePath: "/games/sequencing",
+    difficulty: adaptive.difficulty,
+    recordResult,
+    elapsedSec,
+    snapshot: () => ({
+      errors: errors.current,
+      progressPct: steps.length ? (progress / steps.length) * 100 : 0,
+    }),
+  });
 
   useEffect(() => {
     markStarted("/games/sequencing");
@@ -32,62 +58,66 @@ export function useSequencingGame() {
     if (!adaptive.ready) {
       return;
     }
-    setOrder(shuffle([...steps]));
+    // Never present the steps already in order — that would make the round trivial.
+    setOrder(shuffleOutOfOrder(steps));
     setProgress(0);
     setNudge("");
     errors.current = 0;
     finished.current = false;
-    setCelebrate(false);
   }, [adaptive.ready, steps]);
 
   const tap = useCallback(
-    (step: TeaStepId) => {
+    (step: SeqStepId) => {
       if (finished.current) {
         return;
       }
-      if (step !== steps[progress]) {
+      if (step !== steps[progress]?.id) {
         setNudge(tx("tryAgainGentle"));
         errors.current += 1;
+        setWrongStep(step);
+        wrong();
+        window.setTimeout(() => setWrongStep(null), 450);
         return;
       }
       const next = progress + 1;
       setProgress(next);
       setNudge("");
-      setCelebrate(true);
-      window.setTimeout(() => setCelebrate(false), 260);
+      correct();
       if (next === steps.length) {
         finished.current = true;
+        setNudge(tx("sequenceComplete"));
         const accuracy = Math.max(
           0,
-          Math.min(
-            100,
-            Math.round((steps.length / Math.max(steps.length, steps.length + errors.current)) * 100),
-          ),
+          Math.min(100, Math.round((steps.length / (steps.length + errors.current)) * 100)),
         );
-        void recordResult({
-          gameType: "sequencing",
-          gamePath: "/games/sequencing",
-          difficulty: adaptive.difficulty,
-          accuracy,
-          reactionTimeMs: Math.round((elapsedSec() * 1000) / steps.length),
-          errors: errors.current,
-          sessionDurationSec: elapsedSec(),
-        }).then(() => {
-          navigate("/games/sequencing/result", { replace: true });
-        });
+        window.setTimeout(() => {
+          void recordResult({
+            gameType: "sequencing",
+            gamePath: "/games/sequencing",
+            difficulty: adaptive.difficulty,
+            accuracy,
+            reactionTimeMs: Math.round((elapsedSec() * 1000) / steps.length),
+            errors: errors.current,
+            sessionDurationSec: elapsedSec(),
+          }).then(() => {
+            navigate("/games/sequencing/result", { replace: true });
+          });
+        }, 700);
       }
     },
-    [adaptive.difficulty, elapsedSec, navigate, progress, recordResult, steps, tx],
+    [adaptive.difficulty, correct, elapsedSec, navigate, progress, recordResult, steps, tx, wrong],
   );
 
   return {
     ready: adaptive.ready && order.length > 0,
+    sequence,
     order,
     steps,
     progress,
     stepCount: steps.length,
     nudge: nudge || tx("sequenceHint"),
-    celebrate,
+    feedback,
+    wrongStep,
     tap,
   };
 }

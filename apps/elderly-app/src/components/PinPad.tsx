@@ -25,11 +25,11 @@ export function PinPad({
   return (
     <fieldset className="border-0 p-0">
       <legend className="mb-3 text-body">{label}</legend>
-      <div className="mb-5 grid grid-cols-4 gap-3" aria-hidden="true">
+      <div className="mb-4 grid grid-cols-4 gap-3" aria-hidden="true">
         {digits.map((digit, index) => (
           <div
             key={`${index}-${digit}`}
-            className="flex min-h-[84px] items-center justify-center rounded-3xl border-[3px] border-warm-border bg-white font-display text-h1"
+            className="flex min-h-[64px] items-center justify-center rounded-control border-[3px] border-warm-border bg-surface-2 font-display text-h1"
           >
             {digit.trim() ? (
               <span className="text-olive-primary">•</span>
@@ -45,7 +45,7 @@ export function PinPad({
             <button
               key={key}
               type="button"
-              className="pressable surface min-h-[64px] rounded-2xl text-button-label text-warm-charcoal"
+              className="pressable surface min-h-target rounded-control text-button-label text-warm-charcoal"
               onClick={() => {
                 if (key === "clear") {
                   onChange("");

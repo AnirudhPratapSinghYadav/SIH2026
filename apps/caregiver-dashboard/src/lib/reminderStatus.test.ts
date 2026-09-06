@@ -112,6 +112,63 @@ describe("getReminderStatus", () => {
   });
 });
 
+describe("recurring reminders", () => {
+  // Server rolled a daily 10:00Z reminder to the next day after an ack at 10:03Z.
+  const rolled = activeReminder({
+    scheduledTime: "2026-09-05T10:00:00.000Z",
+    lastAcknowledgedAt: "2026-09-04T10:03:00.000Z",
+  });
+
+  it("treats the ack as covering the slot that was just rolled past", () => {
+    expect(
+      getReminderStatus(
+        { ...rolled, recurrenceRule: "daily" },
+        new Date("2026-09-04T18:00:00.000Z"),
+      ),
+    ).toBe("acknowledged");
+  });
+
+  it("becomes due again when the next slot arrives", () => {
+    expect(
+      getReminderStatus(
+        { ...rolled, recurrenceRule: "daily" },
+        new Date("2026-09-05T10:00:00.000Z"),
+      ),
+    ).toBe("due");
+    expect(
+      getReminderStatus(
+        { ...rolled, recurrenceRule: "daily" },
+        new Date("2026-09-05T10:30:00.000Z"),
+      ),
+    ).toBe("missed");
+  });
+
+  it("ignores acks older than one period", () => {
+    expect(
+      getReminderStatus(
+        {
+          ...rolled,
+          recurrenceRule: "weekly",
+          lastAcknowledgedAt: "2026-08-20T10:03:00.000Z",
+        },
+        new Date("2026-09-04T18:00:00.000Z"),
+      ),
+    ).toBe("upcoming");
+  });
+
+  it("keeps once semantics for unknown or missing rules", () => {
+    expect(
+      getReminderStatus(
+        { ...rolled, recurrenceRule: "monthly" },
+        new Date("2026-09-09T10:00:00.000Z"),
+      ),
+    ).toBe("acknowledged");
+    expect(
+      getReminderStatus({ ...rolled }, new Date("2026-09-09T10:00:00.000Z")),
+    ).toBe("acknowledged");
+  });
+});
+
 describe("getReminderStatusLabel", () => {
   it.each([
     ["acknowledged", "Marked done at Fri, 10:03 AM", "Fri, 10:03 AM"],

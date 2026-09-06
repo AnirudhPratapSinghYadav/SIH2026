@@ -1,0 +1,13 @@
+# Build artefacts and signing material are never committed.
+*.apk
+*.aab
+*.keystore
+*.jks
+app/
+build/
+.gradle/
+gradle/
+gradlew*
+*.gradle
+manifest-checksum.txt
+store_icon.png

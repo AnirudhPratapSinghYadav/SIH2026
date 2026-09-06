@@ -9,7 +9,9 @@ import {
   setActiveSyncCycle,
 } from "./syncCycleState";
 
-export async function runSyncCycle(): Promise<{ flushed: number }> {
+export async function runSyncCycle(
+  options: { force?: boolean } = {},
+): Promise<{ flushed: number }> {
   if (typeof navigator !== "undefined" && !navigator.onLine) {
     return { flushed: 0 };
   }
@@ -34,7 +36,9 @@ export async function runSyncCycle(): Promise<{ flushed: number }> {
     }
     let flushed = 0;
     try {
-      flushed = await flushOutbox(capturedToken, capturedUserId);
+      flushed = options.force
+        ? await flushOutbox(capturedToken, capturedUserId, { force: true })
+        : await flushOutbox(capturedToken, capturedUserId);
     } catch {
       // Push failure must not block incremental pull.
     }

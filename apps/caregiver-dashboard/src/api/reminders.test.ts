@@ -211,6 +211,10 @@ describe("caregiver live-data failures", () => {
 
     const result = await caregiverLogin("caregiver@example.test", "valid-test-password");
 
-    expect(result).toEqual({ ok: false, message: "The caregiver API could not be reached." });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      // Message names the configured API URL so a judge can fix it on the spot.
+      expect(result.message).toMatch(/cannot reach api at http:\/\/[^ ]+\. is the backend running/i);
+    }
   });
 });

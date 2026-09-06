@@ -68,6 +68,30 @@ DEMO_MEMORY_MEDIA_TYPE = "image/jpeg"
 JPEG_MAGIC = b"\xff\xd8\xff"
 
 
+def _upload_path_for_media_url(media_url: str) -> Path:
+    """Map `/uploads/...` to a file under ``settings.upload_dir``."""
+    relative = media_url.lstrip("/")
+    if relative.startswith("uploads/"):
+        relative = relative[len("uploads/") :]
+    return Path(settings.upload_dir) / relative
+
+
+def _drop_missing_memory_files(db, user: User) -> None:
+    """Delete judge-demo memory rows whose files are not on disk.
+
+    Leftover ``demo-family.jpg`` rows 404 in the dashboard. Do not recreate
+    them. Rows whose files exist (e.g. ``demo-assam-gathering.jpg``) stay.
+    """
+    rows = db.query(MemoryItem).filter(MemoryItem.user_id == user.id).all()
+    removed = False
+    for row in rows:
+        if not _upload_path_for_media_url(row.media_url).is_file():
+            db.delete(row)
+            removed = True
+    if removed:
+        db.commit()
+
+
 def _load_demo_memory_image() -> bytes:
     """Load and fully decode the tracked JPEG before touching judge data."""
     try:
@@ -240,6 +264,7 @@ def _seed_sessions(db, user: User) -> None:
 
 
 def _seed_memory_photo(db, user: User, caregiver: Caregiver) -> None:
+    _drop_missing_memory_files(db, user)
     content = _load_demo_memory_image()
     media_url = f"/uploads/memories/{user.id}/{DEMO_MEMORY_FILENAME}"
     existing = (
