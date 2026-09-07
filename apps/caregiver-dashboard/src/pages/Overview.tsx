@@ -272,7 +272,7 @@ export function Overview() {
     <>
       <PageHeader
         title="Today's overview"
-        hint={`${bundle.patient.label} · ${bundle.patient.language}. Comparisons are against their own usual baseline, never a population range.`}
+        hint="Today's activity, reminders, and alerts."
       />
 
       <p className="mb-4 text-xs font-medium text-mist-blue">

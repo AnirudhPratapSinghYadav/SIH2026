@@ -57,7 +57,7 @@ export function Progress() {
       <>
         <PageHeader
           title="Weekly Progress"
-          hint="Performance compared to their personal baseline. Nothing here is a diagnosis."
+          hint="Trends are compared to this person's usual pattern."
           action={
             <RefreshStatus
               status={status}
@@ -98,7 +98,7 @@ export function Progress() {
     <>
       <PageHeader
         title="Weekly Progress"
-        hint="Performance compared to their personal baseline. Nothing here is a diagnosis."
+        hint="Trends are compared to this person's usual pattern."
         action={
           <RefreshStatus
             status={status}
