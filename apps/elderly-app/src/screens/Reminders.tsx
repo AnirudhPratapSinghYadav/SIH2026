@@ -9,6 +9,10 @@ import { useNow } from "../hooks/useNow";
 import { useReminders } from "../hooks/useReminders";
 import { vibrate } from "../hooks/useFeedback";
 import { formatWhen } from "../lib/relativeDate";
+import {
+  compareRemindersByUrgency,
+  getReminderStatus,
+} from "../lib/reminderStatus";
 
 export function Reminders() {
   const { tx, language } = useI18n();
@@ -16,7 +20,10 @@ export function Reminders() {
   const { now } = useNow(language);
   const reduce = useReducedMotion();
 
-  const pending = items.filter((item) => !item.done);
+  const pending = items
+    .filter((item) => !item.done)
+    .slice()
+    .sort((a, b) => compareRemindersByUrgency(a, b, now));
   const done = items.filter((item) => item.done);
 
   return (
@@ -37,17 +44,37 @@ export function Reminders() {
             </p>
           ) : null}
           {pending.map((item) => {
-            const overdue = new Date(item.scheduledTime).getTime() < now.getTime();
+            const status = getReminderStatus(
+              {
+                scheduledTime: item.scheduledTime,
+                lastAcknowledgedAt: item.lastAcknowledgedAt,
+                recurrenceRule: item.recurrenceRule,
+                done: item.done,
+                isActive: true,
+              },
+              now,
+            );
+            const isMissed = status === "missed";
+            const isDue = status === "due";
+            const borderClass = isMissed
+              ? "border-gamosa-red"
+              : isDue
+                ? "border-amber-gentle"
+                : "border-olive-primary";
+            const iconClass = isMissed
+              ? "text-gamosa-red"
+              : isDue
+                ? "text-amber-gentle"
+                : "text-olive-primary";
+            const buttonClass = isMissed ? "bg-gamosa-red" : "bg-olive-primary";
             return (
               <motion.article
                 key={item.id}
                 layout={!reduce}
-                className={`rounded-card border-l-[6px] bg-surface-2 px-4 py-4 shadow-card ${
-                  overdue ? "border-amber-gentle" : "border-olive-primary"
-                }`}
+                className={`rounded-card border-l-[6px] bg-surface-2 px-4 py-4 shadow-card ${borderClass}`}
               >
                 <div className="flex items-start gap-3">
-                  <span className={`mt-0.5 shrink-0 ${overdue ? "text-amber-gentle" : "text-olive-primary"}`} aria-hidden="true">
+                  <span className={`mt-0.5 shrink-0 ${iconClass}`} aria-hidden="true">
                     <BellIcon size={28} />
                   </span>
                   <div className="min-w-0 flex-1">
@@ -65,7 +92,7 @@ export function Reminders() {
                 {/* 72 px, full width, single tap — acknowledging is not destructive, no confirm */}
                 <button
                   type="button"
-                  className="pressable mt-4 flex min-h-target w-full items-center justify-center gap-3 rounded-control bg-olive-primary px-4 text-button-label text-white shadow-button"
+                  className={`pressable mt-4 flex min-h-target w-full items-center justify-center gap-3 rounded-control px-4 text-button-label text-white shadow-button ${buttonClass}`}
                   onClick={() => {
                     vibrate(30);
                     void markDone(item.id);

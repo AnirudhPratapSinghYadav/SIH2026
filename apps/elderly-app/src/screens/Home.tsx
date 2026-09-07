@@ -10,6 +10,7 @@ import { useHomeReminder } from "../hooks/useHomeReminder";
 import { useNow } from "../hooks/useNow";
 import { useVoiceCommands } from "../hooks/useVoiceCommands";
 import { formatWhen } from "../lib/relativeDate";
+import { getReminderStatus } from "../lib/reminderStatus";
 import { greetingKey } from "../store/sessionPrefs";
 import { useCompanionVoice, useSpeakOncePerSession } from "../voice/CompanionVoice";
 
@@ -21,6 +22,20 @@ export function Home() {
   const { isSpeaking } = useCompanionVoice();
   const voice = useVoiceCommands();
   const isNight = clock.now.getHours() >= 18 || clock.now.getHours() < 6;
+
+  const reminderStatus = reminder
+    ? getReminderStatus(
+        {
+          scheduledTime: reminder.scheduledTime,
+          lastAcknowledgedAt: reminder.lastAcknowledgedAt,
+          recurrenceRule: reminder.recurrenceRule,
+          done: reminder.done,
+          isActive: true,
+        },
+        clock.now,
+      )
+    : null;
+  const reminderMissed = reminderStatus === "missed";
 
   // One short line once per session — never re-spoken when navigating back Home.
   useSpeakOncePerSession("home", tx(greet), 500);
@@ -73,10 +88,23 @@ export function Home() {
         <Link
           to="/reminders"
           className={`pressable relative mt-4 flex min-h-tap items-center gap-3 rounded-control px-3 py-2 ${
-            reminder ? "bg-amber-soft" : "bg-olive-surface"
+            reminderMissed
+              ? "bg-gamosa-red/10"
+              : reminder
+                ? "bg-amber-soft"
+                : "bg-olive-surface"
           }`}
         >
-          <span className={reminder ? "text-amber-gentle" : "text-olive-primary"} aria-hidden="true">
+          <span
+            className={
+              reminderMissed
+                ? "text-gamosa-red"
+                : reminder
+                  ? "text-amber-gentle"
+                  : "text-olive-primary"
+            }
+            aria-hidden="true"
+          >
             <BellIcon size={26} />
           </span>
           <span className="min-w-0 flex-1">

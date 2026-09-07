@@ -1,4 +1,5 @@
 import type { ReminderCacheRow } from "../db/dexie";
+import { compareRemindersByUrgency } from "./reminderStatus";
 
 export type RecurrenceRule = "once" | "daily" | "weekly";
 
@@ -102,18 +103,23 @@ export function parseTimestampMs(value: string): number {
 
 /**
  * Home card: hide completed one-off reminders, but keep daily/weekly so the
- * next rolled slot still shows after today's ack.
+ * next rolled slot still shows after today's ack. Prefer missed → due → upcoming.
  */
-export function pickNextHomeReminder<T extends { done: number; recurrenceRule?: string | null; scheduledTime: string }>(
-  rows: T[],
-): T | undefined {
-  const upcoming = rows.filter((row) => {
+export function pickNextHomeReminder<
+  T extends {
+    done: number;
+    recurrenceRule?: string | null;
+    scheduledTime: string;
+    lastAcknowledgedAt?: string | null;
+  },
+>(rows: T[], now: Date = new Date()): T | undefined {
+  const candidates = rows.filter((row) => {
     const rule = normalizeRecurrence(row.recurrenceRule);
     if (rule === "once") {
       return row.done === 0;
     }
     return true;
   });
-  upcoming.sort((a, b) => parseTimestampMs(a.scheduledTime) - parseTimestampMs(b.scheduledTime));
-  return upcoming[0];
+  candidates.sort((a, b) => compareRemindersByUrgency(a, b, now));
+  return candidates[0];
 }

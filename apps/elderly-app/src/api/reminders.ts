@@ -1,4 +1,4 @@
-import { buildSeedReminders, ensureSeedReminders, isDemoReminderId } from "../db/reminderSeed";
+import { isDemoReminderId } from "../db/reminderSeed";
 import { db, type ReminderCacheRow } from "../db/dexie";
 import { enqueueReminderAck } from "../db/syncOutbox";
 import {
@@ -117,16 +117,19 @@ async function applyOnlineSuccessAcknowledgement(
   });
 }
 
-export async function loadRemindersFromCache(locale = "en"): Promise<ReminderCacheRow[]> {
+export async function loadRemindersFromCache(_locale = "en"): Promise<ReminderCacheRow[]> {
   const userId = readUserId();
   if (!userId) {
     return [];
   }
   const rows = await db.reminders.where("userId").equals(userId).sortBy("scheduledTime");
-  if (rows.length) {
-    return rows;
+  // Drop leftover client-side demo overlays; live list is API/Dexie only.
+  const live = rows.filter((row) => !isDemoReminderId(row.id));
+  if (live.length !== rows.length) {
+    const demoIds = rows.filter((row) => isDemoReminderId(row.id)).map((row) => row.id);
+    await db.reminders.bulkDelete(demoIds);
   }
-  return ensureSeedReminders(locale, userId);
+  return live;
 }
 
 export async function syncReminders(locale: string): Promise<ReminderCacheRow[]> {
@@ -162,9 +165,8 @@ export async function syncReminders(locale: string): Promise<ReminderCacheRow[]>
         await db.reminders.bulkPut(cached);
         result = cached;
       } else {
-        const seeds = buildSeedReminders(locale, userId);
-        await db.reminders.bulkPut(seeds);
-        result = seeds;
+        // Authenticated empty API response must stay empty — no demo overlays.
+        result = [];
       }
       if (!isAuthScopedSnapshotCurrent(snapshot)) {
         throw new SessionChangedError();

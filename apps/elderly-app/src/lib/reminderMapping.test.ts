@@ -65,6 +65,26 @@ describe("mapReminderToCacheRow", () => {
     expect(row.done).toBe(0);
   });
 
+  it("Home prefers missed over soonest upcoming", () => {
+    const now = new Date("2026-09-05T10:00:00.000Z");
+    const next = pickNextHomeReminder(
+      [
+        {
+          done: 0,
+          recurrenceRule: "once" as const,
+          scheduledTime: "2026-09-05T14:30:00.000Z",
+        },
+        {
+          done: 0,
+          recurrenceRule: "daily" as const,
+          scheduledTime: "2026-09-05T04:05:00.000Z",
+        },
+      ],
+      now,
+    );
+    expect(next?.scheduledTime).toBe("2026-09-05T04:05:00.000Z");
+  });
+
   it("Home keeps a daily reminder after today's ack so the next slot still shows", () => {
     const next = pickNextHomeReminder([
       {

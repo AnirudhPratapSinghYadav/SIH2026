@@ -13,7 +13,7 @@ export function buildDemoReminderId(userId: string, kind: "med-evening" | "water
   return `demo-${demoUserKey(userId)}-${kind}`;
 }
 
-/** Demo rows shown only when Dexie cache is empty and API is unreachable. */
+/** Demo rows for isolation tests only — never inject into authenticated live UI. */
 export function buildSeedReminders(locale: string, userId: string): ReminderCacheRow[] {
   const dict = locale === "as" ? as : en;
   const nowDate = new Date();

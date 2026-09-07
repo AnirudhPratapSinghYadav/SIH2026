@@ -216,7 +216,7 @@ export function Reminders() {
   }
 
   const missed = bundle.rows.filter(
-    (row) => row.missed && !row.acknowledged,
+    (row) => row.status === "missed" || (row.missed && !row.acknowledged),
   );
 
   const completed = bundle.rows.filter((row) => {
@@ -298,9 +298,14 @@ export function Reminders() {
     return (
       <article
         key={row.id}
-        className={`group flex flex-col justify-between gap-4 rounded-2xl border p-5 shadow-xs transition-all sm:flex-row sm:items-center ${row.acknowledged
+        className={`group flex flex-col justify-between gap-4 rounded-2xl border p-5 shadow-xs transition-all sm:flex-row sm:items-center ${
+          row.acknowledged
             ? "border-tea-garden/30 bg-tea-garden/5"
-            : "border-sand bg-white"
+            : row.status === "missed"
+              ? "border-gamosa-red/40 bg-gamosa-red/5"
+              : row.status === "due"
+                ? "border-amber-600/30 bg-amber-50"
+                : "border-sand bg-white"
           }`}
       >
         <div>
@@ -386,6 +391,7 @@ export function Reminders() {
             label="Missed"
             value={String(missed.length)}
             hint="Need attention"
+            tone={missed.length > 0 ? "danger" : "default"}
           />
           <StatTile
             label="Upcoming"

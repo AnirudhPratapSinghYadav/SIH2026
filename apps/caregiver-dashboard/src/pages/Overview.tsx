@@ -180,21 +180,32 @@ export function Overview() {
   // Latest real session activity (newest from allSessions)
   const lastSession: SessionRow | undefined = allSessions[0];
 
-  // Next upcoming active reminder
-  const upcomingReminders = reminders
+  // Next actionable reminder: missed → due → upcoming, soonest within each
+  const statusRank = (status?: string) =>
+    status === "missed" ? 0 : status === "due" ? 1 : status === "upcoming" ? 2 : 3;
+  const nextReminder = reminders
     .filter((r) => {
       if (!r.scheduledTime || r.active === false || r.acknowledged) {
         return false;
       }
-      const d = new Date(r.scheduledTime);
-      return !Number.isNaN(d.getTime()) && d.getTime() >= Date.now();
+      return (
+        r.status === "missed" ||
+        r.status === "due" ||
+        r.status === "upcoming" ||
+        (r.missed && !r.acknowledged)
+      );
     })
-    .sort(
-      (a, b) =>
+    .slice()
+    .sort((a, b) => {
+      const byStatus = statusRank(a.status) - statusRank(b.status);
+      if (byStatus !== 0) {
+        return byStatus;
+      }
+      return (
         parseIsoOrDate(a.scheduledTime).getTime() -
-        parseIsoOrDate(b.scheduledTime).getTime(),
-    );
-  const nextReminder = upcomingReminders[0];
+        parseIsoOrDate(b.scheduledTime).getTime()
+      );
+    })[0];
 
   // Build combined Today's Timeline with ALL real activities from today
   const timeline: TimelineItem[] = [];
@@ -260,8 +271,8 @@ export function Overview() {
   return (
     <>
       <PageHeader
-        title={`${bundle.patient.label} today`}
-        hint={`${bundle.patient.language}. Comparisons are against their own usual baseline, never a population range.`}
+        title="Today's overview"
+        hint={`${bundle.patient.label} · ${bundle.patient.language}. Comparisons are against their own usual baseline, never a population range.`}
       />
 
       <p className="mb-4 text-xs font-medium text-mist-blue">
@@ -301,6 +312,7 @@ export function Overview() {
             label="Reminders"
             value={`${todayDoneReminders.length} / ${todayMissedReminders.length}`}
             hint="Done / missed today"
+            tone={todayMissedReminders.length > 0 ? "danger" : "default"}
           />
 
           <StatTile
@@ -312,7 +324,20 @@ export function Overview() {
           <StatTile
             label="Next Up"
             value={nextReminder ? nextReminder.title : "All clear"}
-            hint={nextReminder ? nextReminder.time : "No pending items"}
+            hint={
+              nextReminder
+                ? nextReminder.status === "missed"
+                  ? `Missed · ${nextReminder.time}`
+                  : nextReminder.status === "due"
+                    ? `Due now · ${nextReminder.time}`
+                    : nextReminder.time
+                : "No pending items"
+            }
+            tone={
+              nextReminder?.status === "missed" || nextReminder?.missed
+                ? "danger"
+                : "default"
+            }
           />
         </div>
       </section>
