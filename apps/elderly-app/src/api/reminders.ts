@@ -123,13 +123,8 @@ export async function loadRemindersFromCache(_locale = "en"): Promise<ReminderCa
     return [];
   }
   const rows = await db.reminders.where("userId").equals(userId).sortBy("scheduledTime");
-  // Drop leftover client-side demo overlays; live list is API/Dexie only.
-  const live = rows.filter((row) => !isDemoReminderId(row.id));
-  if (live.length !== rows.length) {
-    const demoIds = rows.filter((row) => isDemoReminderId(row.id)).map((row) => row.id);
-    await db.reminders.bulkDelete(demoIds);
-  }
-  return live;
+  // Never surface client-side demo overlays; successful sync replaces the user cache.
+  return rows.filter((row) => !isDemoReminderId(row.id));
 }
 
 export async function syncReminders(locale: string): Promise<ReminderCacheRow[]> {

@@ -1,4 +1,5 @@
 import { db } from "../db/dexie";
+import { isDemoReminderId } from "../db/reminderSeed";
 import { AUTH_SESSION_CHANGED_EVENT, readUserId } from "./authStorage";
 import { showReminderNotification } from "./reminderNotificationDelivery";
 
@@ -74,7 +75,7 @@ async function fireDueReminders(): Promise<void> {
   const rows = await db.reminders
     .where("userId")
     .equals(userId)
-    .filter((row) => row.done === 0)
+    .filter((row) => row.done === 0 && !isDemoReminderId(row.id))
     .toArray();
   const deliveries: Promise<void>[] = [];
   for (const row of rows) {
